@@ -65,13 +65,13 @@ class ChatApi {
     await ApiWrapper().getApi(url: url).then((result) {});
   }
 
+  // admin only: removes the group for every member
   static deleteChatGroup(
-      {required int roomId,
-      required Function(bool, String) resultCallback}) async {
-    var url = 'chats/delete-group?room_id=$roomId';
+      {required int roomId, required Function(bool, String) resultCallback}) async {
+    var url = NetworkConstantsUtil.deleteChatGroup + roomId.toString();
 
     await ApiWrapper().getApi(url: url).then((result) {
-      resultCallback(result?.success == true, result?.message ?? '');
+      resultCallback(result?.status == true, result?.message ?? '');
     });
   }
 
