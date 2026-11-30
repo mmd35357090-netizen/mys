@@ -16,6 +16,9 @@ class EnterAdDetailState extends State<EnterAdDetail> {
   TextEditingController title = TextEditingController();
   TextEditingController description = TextEditingController();
   TextEditingController price = TextEditingController();
+  TextEditingController stock = TextEditingController();
+  TextEditingController feeInside = TextEditingController();
+  TextEditingController feeOutside = TextEditingController();
 
   List<ShopCategoryModel> categories = [];
 
@@ -32,6 +35,30 @@ class EnterAdDetailState extends State<EnterAdDetail> {
     description.text = widget.adModel.description ?? '';
     price.text = widget.adModel.price == null ? '' : '${widget.adModel.price}';
     currency = widget.adModel.currency ?? '\$';
+    stock.text = '${widget.adModel.stock}';
+    feeInside.text = widget.adModel.deliveryFeeInside == 0
+        ? ''
+        : '${widget.adModel.deliveryFeeInside}';
+    feeOutside.text = widget.adModel.deliveryFeeOutside == 0
+        ? ''
+        : '${widget.adModel.deliveryFeeOutside}';
+  }
+
+  Widget numberField(TextEditingController c, String label, String hint,
+      ValueChanged<String> onChanged) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: c,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        onChanged: onChanged,
+        decoration: InputDecoration(
+            labelText: label,
+            hintText: hint,
+            border:
+                OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+      ),
+    );
   }
 
   @override
@@ -98,6 +125,40 @@ class EnterAdDetailState extends State<EnterAdDetail> {
                                 widget.adModel.currency = value;
                               },
                             ),
+                            const SizedBox(height: 16),
+                            const Text('Stock & delivery',
+                                style: TextStyle(
+                                    fontSize: 16, fontWeight: FontWeight.bold)),
+                            const SizedBox(height: 10),
+                            numberField(stock, 'Quantity in stock', '1', (v) {
+                              widget.adModel.stock = int.tryParse(v) ?? 0;
+                            }),
+                            numberField(feeInside,
+                                'Delivery charge inside your city (\$)', '0',
+                                (v) {
+                              widget.adModel.deliveryFeeInside =
+                                  double.tryParse(v) ?? 0;
+                            }),
+                            numberField(feeOutside,
+                                'Delivery charge outside your city (\$)', '0',
+                                (v) {
+                              widget.adModel.deliveryFeeOutside =
+                                  double.tryParse(v) ?? 0;
+                            }),
+                            SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('Accept wallet payment'),
+                              value: widget.adModel.allowWallet,
+                              onChanged: (v) =>
+                                  setState(() => widget.adModel.allowWallet = v),
+                            ),
+                            SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('Accept cash on delivery'),
+                              value: widget.adModel.allowCod,
+                              onChanged: (v) =>
+                                  setState(() => widget.adModel.allowCod = v),
+                            ),
                             SizedBox(height: Get.height * 0.2),
                           ]),
                     ),
@@ -130,6 +191,14 @@ class EnterAdDetailState extends State<EnterAdDetail> {
       AppUtil.showToast(message: enterDescriptionString, isSuccess: false);
     } else if (widget.adModel.price == null) {
       AppUtil.showToast(message: enterPriceString, isSuccess: false);
+    } else if ((double.tryParse(widget.adModel.price ?? '') ?? 0) <= 0) {
+      AppUtil.showToast(message: 'Enter a price above 0', isSuccess: false);
+    } else if (widget.adModel.stock < 1) {
+      AppUtil.showToast(
+          message: 'Stock must be at least 1', isSuccess: false);
+    } else if (!widget.adModel.allowWallet && !widget.adModel.allowCod) {
+      AppUtil.showToast(
+          message: 'Accept at least one payment method', isSuccess: false);
     } else {
       widget.adModel.currency = currency;
       Get.to(() => UploadProductImages(widget.adModel));

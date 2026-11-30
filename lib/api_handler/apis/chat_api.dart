@@ -65,6 +65,16 @@ class ChatApi {
     await ApiWrapper().getApi(url: url).then((result) {});
   }
 
+  // admin only: removes the group for every member
+  static deleteChatGroup(
+      {required int roomId, required Function(bool, String) resultCallback}) async {
+    var url = NetworkConstantsUtil.deleteChatGroup + roomId.toString();
+
+    await ApiWrapper().getApi(url: url).then((result) {
+      resultCallback(result?.status == true, result?.message ?? '');
+    });
+  }
+
   static deleteChatRoomMessages(int roomId) async {
     var url = NetworkConstantsUtil.deleteChatRoomMessages + roomId.toString();
 
@@ -178,11 +188,14 @@ class ChatApi {
     await ApiWrapper().getApi(url: url).then((result) {
       if (result?.success == true) {
         List items = result!.data['user'];
-        // Return an empty list too; the caller decides whether and when to
-        // retry (previously this re-called itself instantly in an endless
-        // request loop whenever no one was online).
-        resultCallback(
-            List<UserModel>.from(items.map((x) => UserModel.fromJson(x))));
+
+        if (items.isEmpty) {
+          getRandomOnlineUsers(profileCategoryType,
+              resultCallback: resultCallback);
+        } else {
+          resultCallback(
+              List<UserModel>.from(items.map((x) => UserModel.fromJson(x))));
+        }
       }
     });
   }

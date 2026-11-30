@@ -61,7 +61,7 @@ class CompetitionModel {
     CompetitionModel model = CompetitionModel();
     model.id = json['id'];
     model.title = json['title'];
-    model.photo = json['imageUrl'] ?? '';
+    model.photo = json['imageUrl'];
     model.description = json['description'] ?? '';
 
     model.awardType = json['award_type'];
@@ -72,9 +72,9 @@ class CompetitionModel {
     model.competitionMediaType = json['competition_media_type'];
 
     var startDate =
-        DateTime.fromMillisecondsSinceEpoch(json['start_date'] * 1000).toUtc();
+        DateTime.fromMillisecondsSinceEpoch(json['start_date'] * 1000);
     var endDate =
-        DateTime.fromMillisecondsSinceEpoch(json['end_date'] * 1000).toUtc();
+        DateTime.fromMillisecondsSinceEpoch(json['end_date'] * 1000);
 
     // model.isUpcoming = startDate.isAfter(DateTime.now());
 

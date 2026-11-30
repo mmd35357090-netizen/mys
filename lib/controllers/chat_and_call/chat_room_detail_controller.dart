@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../../api_handler/apis/chat_api.dart';
 import 'package:flutter_archive/flutter_archive.dart';
 import 'package:foap/helper/imports/common_import.dart';
 import 'package:foap/helper/imports/chat_imports.dart';
@@ -123,6 +124,27 @@ class ChatRoomDetailController extends GetxController {
 
     _chatDetailController.getUpdatedChatRoomDetail(
         room: _chatDetailController.chatRoom.value!, callback: () {});
+  }
+
+  // admin deletes the group for everyone, then returns to the chat list
+  deleteGroupForEveryone(ChatRoomModel chatRoom) {
+    ChatApi.deleteChatGroup(
+        roomId: chatRoom.id,
+        resultCallback: (ok, message) async {
+          if (ok) {
+            await getIt<RealmDBManager>().deleteRooms([chatRoom]);
+            _chatHistoryController.allRooms
+                .removeWhere((element) => element.id == chatRoom.id);
+            Get.back(); // room info
+            Get.back(); // chat
+            _chatHistoryController.getChatRooms();
+            AppUtil.showToast(message: 'Group deleted', isSuccess: true);
+          } else {
+            AppUtil.showToast(
+                message: message.isEmpty ? 'Could not delete group' : message,
+                isSuccess: false);
+          }
+        });
   }
 
   deleteGroup(ChatRoomModel chatRoom) {

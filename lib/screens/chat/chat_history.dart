@@ -3,7 +3,6 @@ import 'package:foap/components/sm_tab_bar.dart';
 import 'package:foap/helper/imports/chat_imports.dart';
 import 'package:foap/helper/imports/common_import.dart';
 import '../calling/call_history.dart';
-import '../../universal_components/app_buttons.dart';
 import '../settings_menu/settings_controller.dart';
 import 'group/open_group_listing.dart';
 
@@ -19,7 +18,7 @@ class _ChatHistoryState extends State<ChatHistory> {
   final ChatDetailController _chatDetailController = Get.find();
   final SettingsController _settingsController = Get.find();
 
-  List<String> tabs = [privateString.tr, openGroupsString.tr];
+  List<String> tabs = [privateString.tr, groupsString.tr, openGroupsString.tr];
 
   @override
   void initState() {
@@ -33,39 +32,18 @@ class _ChatHistoryState extends State<ChatHistory> {
     return AppScaffold(
       resizeToAvoidBottomInset: false,
       backgroundColor: AppColorConstants.backgroundColor,
-      // lifted above the floating bottom navigation bar
-      floatingActionButton: Padding(
-        padding: EdgeInsets.only(
-            bottom: 76 + MediaQuery.of(context).padding.bottom),
-        child: Container(
-        height: 56,
-        width: 56,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              AppColorConstants.themeColor,
-              AppColorConstants.themeColor.withValues(alpha: 0.75),
-            ],
-          ),
-          boxShadow: [
-            BoxShadow(
-                color: AppColorConstants.themeColor.withValues(alpha: 0.35),
-                blurRadius: 16,
-                offset: const Offset(0, 8)),
-          ],
-        ),
+      floatingActionButton: Container(
+        height: 50,
+        width: 50,
+        color: AppColorConstants.themeColor,
         child: ThemeIconWidget(
           ThemeIcon.edit,
-          size: 24,
+          size: 25,
           color: Colors.white,
         ),
-      ).ripple(() {
+      ).circular.ripple(() {
         selectUsers();
-      }),
-      ),
+      }).bP16,
       body: KeyboardDismissOnTap(
           child: DefaultTabController(
               length: tabs.length,
@@ -77,8 +55,12 @@ class _ChatHistoryState extends State<ChatHistory> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const AppThemeBackButton(),
-                      Heading6Text(chatsString.tr, weight: TextWeight.bold),
+                      ThemeIconWidget(
+                        ThemeIcon.backArrow,
+                      ).ripple(() {
+                        Get.back();
+                      }),
+                      BodyLargeText(chatsString.tr, weight: TextWeight.medium),
                       _settingsController.setting.value!.enableAudioCalling ||
                               _settingsController
                                   .setting.value!.enableVideoCalling
@@ -117,37 +99,44 @@ class _ChatHistoryState extends State<ChatHistory> {
                       )),
                   Expanded(
                       child: TabBarView(
-                          children: [chatListView(), OpenGroupListing()]))
+                          children: [
+                            chatListView(false),
+                            chatListView(true),
+                            OpenGroupListing()
+                          ]))
                 ],
               ))),
     );
   }
 
-  Widget chatListView() {
+  // groups=false: one-to-one chats, groups=true: my group chats
+  Widget chatListView(bool groups) {
     return GetBuilder<ChatHistoryController>(
         init: _chatController,
         builder: (ctx) {
-          return _chatController.groupedRooms.keys.isNotEmpty
+          final Map<String, List<ChatRoomModel>> shown = {};
+          _chatController.groupedRooms.forEach((k, v) {
+            final list = v.where((r) => r.isGroupChat == groups).toList();
+            if (list.isNotEmpty) shown[k] = list;
+          });
+          return shown.keys.isNotEmpty
               ? ListView.separated(
                   padding: EdgeInsets.only(
                       top: 20,
-                      bottom: 170,
+                      bottom: 50,
                       left: DesignConstants.horizontalPadding,
                       right: DesignConstants.horizontalPadding),
-                  itemCount: _chatController.groupedRooms.keys.length,
+                  itemCount: shown.keys.length,
                   itemBuilder: (BuildContext context, int index) {
-                    String key =
-                        _chatController.groupedRooms.keys.toList()[index];
-                    List<ChatRoomModel> rooms =
-                        _chatController.groupedRooms[key] ?? [];
+                    String key = shown.keys.toList()[index];
+                    List<ChatRoomModel> rooms = shown[key] ?? [];
 
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        BodyMediumText(
+                        Heading5Text(
                           key,
                           weight: TextWeight.bold,
-                          color: AppColorConstants.subHeadingTextColor,
                         ),
                         const SizedBox(
                           height: 15,
@@ -161,19 +150,14 @@ class _ChatHistoryState extends State<ChatHistory> {
                                   _chatController.deleteRoom(room);
                                 },
                                 background: Container(
-                                  padding:
-                                      const EdgeInsets.symmetric(horizontal: 20),
-                                  decoration: BoxDecoration(
-                                    color: AppColorConstants.red,
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
+                                  color: AppColorConstants.red,
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.end,
                                     children: [
                                       Heading6Text(
                                         deleteString.tr,
                                         weight: TextWeight.bold,
-                                        color: Colors.white,
+                                        color: AppColorConstants.mainTextColor,
                                       )
                                     ],
                                   ),

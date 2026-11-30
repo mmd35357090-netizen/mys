@@ -4,6 +4,7 @@ import 'package:foap/helper/imports/common_import.dart';
 import 'package:foap/helper/imports/profile_imports.dart';
 import '../../../model/shop_model/ad_model.dart';
 import 'enlarge_imageview.dart';
+import '../../marketplace/checkout_screen.dart';
 
 class AdDetailScreen extends StatefulWidget {
   final AdModel adModel;
@@ -34,33 +35,16 @@ class AdDetailState extends State<AdDetailScreen> {
               children: [
                 InkWell(
                     onTap: () => Get.back(),
-                    child: Container(
-                      height: 44,
-                      width: 44,
-                      decoration: BoxDecoration(
-                          color: AppColorConstants.cardColor,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                              color: AppColorConstants.dividerColor
-                                  .withValues(alpha: 0.6))),
-                      child: Icon(Icons.arrow_back_ios_new_rounded,
-                          size: 18, color: AppColorConstants.mainTextColor),
-                    )),
+                    child: Icon(Icons.arrow_back_ios,
+                        color: AppColorConstants.themeColor)),
                 Row(
                   children: [
                     InkWell(
                         onTap: () => Scaffold.of(context).openDrawer(),
                         child: Container(
-                          height: 44,
-                          width: 44,
-                          decoration: BoxDecoration(
-                              color: AppColorConstants.cardColor,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                  color: AppColorConstants.dividerColor
-                                      .withValues(alpha: 0.6))),
+                          height: 50,
+                          color: Colors.grey.withValues(alpha: 0.1),
                           child: IconButton(
-                              padding: EdgeInsets.zero,
                               onPressed: () {
                                 favBtnClicked();
                               },
@@ -68,7 +52,7 @@ class AdDetailState extends State<AdDetailScreen> {
                                   color: widget.adModel.isFavorite == 1
                                       ? AppColorConstants.themeColor
                                       : Colors.grey.withValues(alpha: 0.5))),
-                        )),
+                        ).round(10)),
                   ],
                 ),
               ],
@@ -106,28 +90,26 @@ class AdDetailState extends State<AdDetailScreen> {
                             ).hP16,
                           ).round(5).hP16.tP16
                         : Center(
-                            child: Heading4Text(
+                            child: BodyLargeText(
                               ' ${widget.adModel.currency!} ${widget.adModel.price!}',
                               weight: TextWeight.bold,
-                              color: AppColorConstants.themeColor,
                             ),
                           ),
                     widget.adModel.featured == 1
                         ? Container(
-                            width: 110,
-                            color: const Color(0xFFF59E0B).withValues(alpha: 0.18),
+                            width: 120,
+                            color: Colors.yellow,
                             child: Center(
-                                child: BodyMediumText(
+                                child: BodyLargeText(
                               'Featured',
-                              color: const Color(0xFFB45309),
                               weight: TextWeight.bold,
                             )).p8,
-                          ).round(14).hP16.tP16
+                          ).hP16.tP16
                         : Container(),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Heading5Text(widget.adModel.title!,
+                        BodyLargeText(widget.adModel.title!,
                                 weight: TextWeight.bold)
                             .vP16,
                         // Row(
@@ -159,6 +141,7 @@ class AdDetailState extends State<AdDetailScreen> {
                         ).bp(10)
                       ],
                     ).hp(25),
+                    if (widget.adModel.isShopProduct) buyBox(),
                     GestureDetector(
                             onTap: () => {
                                   Get.to(() => OtherUserProfile(
@@ -167,20 +150,7 @@ class AdDetailState extends State<AdDetailScreen> {
                                       ))
                                 },
                             child: Container(
-                              decoration: BoxDecoration(
-                                color: AppColorConstants.cardColor,
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                    color: AppColorConstants.dividerColor
-                                        .withValues(alpha: 0.5),
-                                    width: 0.6),
-                                boxShadow: [
-                                  BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.05),
-                                      blurRadius: 12,
-                                      offset: const Offset(0, 5))
-                                ],
-                              ),
+                              color: Colors.grey.withValues(alpha: 0.1),
                               height: 110,
                               child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.center,
@@ -214,8 +184,7 @@ class AdDetailState extends State<AdDetailScreen> {
                                               ]),
                                           Container(
                                             height: 50,
-                                            color: AppColorConstants.themeColor
-                                                .withValues(alpha: 0.12),
+                                            color: AppColorConstants.cardColor,
                                             child: Row(
                                               children: [
                                                 IconButton(
@@ -237,12 +206,12 @@ class AdDetailState extends State<AdDetailScreen> {
                                                             .themeColor)),
                                               ],
                                             ),
-                                          ).round(16)
+                                          ).round(10)
                                         ],
                                       ).hP16,
                                     )
                                   ]),
-                            ).hp(25))
+                            ).round(10).hp(25))
                         .vp(50),
                   ])),
             ),
@@ -314,7 +283,7 @@ class AdDetailState extends State<AdDetailScreen> {
                             AppUtil.addProgressIndicator(),
                         errorWidget: (context, url, error) =>
                             const Icon(Icons.error),
-                      )).round(22).hP16,
+                      )).round(15).hP16,
                 ))
             .toList(),
           enlargeCenterPage: false,
@@ -355,6 +324,45 @@ class AdDetailState extends State<AdDetailScreen> {
             )
           : const SizedBox(height: 25),
     ]);
+  }
+
+  Widget buyBox() {
+    final a = widget.adModel;
+    final out = a.stock < 1;
+    String pay = '';
+    if (a.allowWallet) pay += 'Wallet';
+    if (a.allowCod) pay += pay.isEmpty ? 'Cash on delivery' : ' · Cash on delivery';
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 25, vertical: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+          color: Colors.grey.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(10)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(out ? 'Out of stock' : 'In stock: ${a.stock}',
+            style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: out ? Colors.red : Colors.green)),
+        const SizedBox(height: 6),
+        Text('Delivery: \$${a.deliveryFeeInside.toStringAsFixed(2)} inside city · \$${a.deliveryFeeOutside.toStringAsFixed(2)} outside'),
+        const SizedBox(height: 4),
+        Text('Pay with: $pay'),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          height: 46,
+          child: ElevatedButton(
+            onPressed: out ? null : () => Get.to(() => CheckoutScreen(a)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: AppColorConstants.themeColor,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10))),
+            child: const Text('Buy now',
+                style: TextStyle(color: Colors.white)),
+          ),
+        ),
+      ]),
+    );
   }
 
   favBtnClicked() {

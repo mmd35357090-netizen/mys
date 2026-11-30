@@ -38,13 +38,13 @@ class SupportRequestModel {
 
   String requestSentDate() {
     DateTime dateTime =
-        DateTime.fromMillisecondsSinceEpoch(createdAt * 1000).toUtc();
+        DateTime.fromMillisecondsSinceEpoch(createdAt * 1000);
     return DateFormat('MMM dd, yyyy').format(dateTime);
   }
 
   String repliedDate() {
     DateTime dateTime =
-    DateTime.fromMillisecondsSinceEpoch(updatedAt! * 1000).toUtc();
+    DateTime.fromMillisecondsSinceEpoch(updatedAt! * 1000);
     return DateFormat('MMM dd, yyyy').format(dateTime);
   }
 // factory SupportRequestModel.fromJson(dynamic json) {
@@ -53,7 +53,7 @@ class SupportRequestModel {
 //   model.status = json['status'];
 //
 //   DateTime createDate =
-//   DateTime.fromMillisecondsSinceEpoch(json['created_at'] * 1000).toUtc();
+//   DateTime.fromMillisecondsSinceEpoch(json['created_at'] * 1000);
 //   String dateString = DateFormat('MMM dd, yyyy').format(createDate);
 //   model.createDate = dateString;
 //

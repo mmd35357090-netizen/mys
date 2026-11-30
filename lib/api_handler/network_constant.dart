@@ -27,7 +27,7 @@ class NetworkConstantsUtil {
       'users/{{id}}?expand=isFollowing,isFollower,totalFollowing,totalFollower,totalPost,totalWinnerPost,totalReel,totalClub,totalMention,userLiveDetail,giftSummary,userSetting,subscribedStatus,subscriptionPlanUser';
 
   static String getMyProfile =
-      'users/profile?expand=totalFollowing,totalFollower,totalActivePost,totalReel,totalClub,totalMention,userLiveDetail,giftSummary,userSetting,interest,language,featureList,isSubscriptionAllowed,subscriptionProgress,subscriptionPlanUser';
+      'users/profile?expand=totalFollowing,totalFollower,totalActivePost,totalReel,totalClub,totalMention,userLiveDetail,giftSummary,userSetting,interest,language,featureList,isSubscriptionAllowed,subscriptionPlanUser';
   static String updateUserProfile = 'users/profile-update';
   static String updateProfileImage = 'users/update-profile-image';
   static String updateProfileCoverImage =
@@ -80,14 +80,7 @@ class NetworkConstantsUtil {
   static String currentLiveUsers =
       'followers/my-following-live?expand=followingUserDetail,followingUserDetail.isFollowing,,followingUserDetail.isFollower,followingUserDetail.userLiveDetail,followingUserDetail.subscriptionPlanUser&user_id=';
   static String acceptFollowRequestString = 'followers/accept-request';
-  // receiver declines a request: the row is deleted from the other side
-  static String declineFollowRequestString = 'followers/delete-request';
-  // sender cancels a request he sent
-  static String cancelSentFollowRequest = 'followers/cancel-request';
-  static String mySentFollowRequests =
-      'followers/my-following-request?expand=followingUserDetail,followingUserDetail.isFollowing,followingUserDetail.isFollower';
-  static String myFriends =
-      'followers/my-friends?expand=followerUserDetail,followerUserDetail.isFollowing,followerUserDetail.isFollower,followerUserDetail.subscriptionPlanUser';
+  static String declineFollowRequestString = 'followers/cancel-request';
 
   static String getSettings = 'settings?expand=featureList';
   static String reportGenericComment = 'reported-contents';
@@ -178,6 +171,7 @@ class NetworkConstantsUtil {
       'chats/open-room?expand=createdByUser,chatRoomUser,chatRoomUser.user.subscriptionPlanUser,lastMessage,chatRoomUser.user.userLiveDetail';
 
   static String deleteChatRoom = 'chats/delete-room?room_id=';
+  static String deleteChatGroup = 'chats/delete-group?room_id=';
   static String deleteChatRoomMessages = 'chats/delete-room-chat/';
 
   static String callHistory =
@@ -231,8 +225,6 @@ class NetworkConstantsUtil {
   static String getPodcastHostDetail =
       'podcasts/podcast-host-details?id={{host_id}}';
 
-  static String podcastAddFavorite = 'podcasts/add-favorite';
-  static String podcastRemoveFavorite = 'podcasts/remove-favorite';
   static String getPodcasts = 'podcast-shows?expand=podcastShow';
   static String getPodcastEpisode = 'podcast-shows/podcast-show-episodes?';
 
@@ -293,8 +285,6 @@ class NetworkConstantsUtil {
 
   //***********Events Creation***********//
   static String createEvent = 'events/create-event';
-  static String createEventTicket = 'events/create-ticket';
-  static String updateEventTicket = 'events/update-ticket';
   static String updateEvent = 'events/';
   static String myEventsList = 'events/my-event?expand=createdByUser';
   static String updateEventStatus = 'events/update-status';
@@ -332,21 +322,7 @@ class NetworkConstantsUtil {
   //***********Package and coins***********//
   static String getPackages = 'packages';
   static String subscribePackage = 'payments/package-subscription';
-  static String relationTypes = 'relations';
-  static String relationInvite = 'relations/invite';
-  static String myRelationInvitations =
-      'relations/my-invitation?expand=createdBy,relationShip';
-  static String myRelations = 'relations/my-relation?expand=user,relationShip';
-  static String updateRelationInvitation = 'relations/update-invitation';
-  static String collections = 'collections';
-  static String collectionAddPost = 'collections/add-post';
-  static String collectionRemovePost = 'collections/remove-post';
-  static String sendCoin = 'payments/send-coin';
   static String redeemCoins = 'payments/redeem-coin';
-  static String coinHistory = 'payments/coin-history';
-  static String creatorAdImpression = 'creator-pool/impression';
-  static String creatorPoolStatus = 'creator-pool/status';
-  static String creatorDashboard = 'creator-pool/dashboard';
   static String rewardedAdCoins = 'posts/promotion-ad-view';
 
   //***********Dating***********//
@@ -357,26 +333,8 @@ class NetworkConstantsUtil {
   static String profileLike = 'datings/profile-action-like';
   static String profileSkip = 'datings/profile-action-skip';
   static String undoProfileLike = 'datings/profile-action-remove';
-  static String datingRewind = 'datings/profile-action-rewind';
-  static String datingBoost = 'datings/boost';
-  static String datingPause = 'datings/pause';
-  static String datingStatus = 'datings/dating-status';
-  static String datingProfilePhotos = 'datings/profile-photos?user_id=';
   static String matchedProfiles = 'datings/profile-matching';
   static String likeProfiles = 'datings/profile-like-by-other-users';
-  static String rtcConfig = 'rtc/config';
-  static String rtcLiveToken = 'rtc/live-token';
-  static String pickleballMatches = 'pickleballs/match-list';
-  static String pickleballCourts = 'pickleball-courts';
-  static String pickleballMatchDetail = 'pickleballs';
-  static String pickleballCreateMatch = 'pickleballs/create-match';
-  static String pickleballReplyInvitation = 'pickleballs/reply-match-invitation';
-  static String pickleballAddPlayer = 'pickleballs/add-team-player';
-  static String pickleballRemovePlayer = 'pickleballs/remove-team-player';
-  static String pickleballDeclareResult = 'pickleballs/declare-match-result';
-  static String pickleballTopPlayers = 'pickleballs/top-player';
-  static String datingPackages = 'datings/subscription-package';
-  static String subscribeDatingPackage = 'datings/subscribe-package';
   static String getLanguages = 'languages';
 
   //*********** Misc ***********//
@@ -422,20 +380,8 @@ class NetworkConstantsUtil {
   static String getAudiences =
       'audiences?expand=interestDetails,locationDetails';
   static String createPromotions = 'post-promotions';
-  static String promotionPricing = 'post-promotions/pricing';
-  static String promotionEstimate = 'post-promotions/estimate';
-  static String promotionCampaigns = 'post-promotions/campaigns';
-  static String promotionReport = 'post-promotions/report';
-  static String promotionTrack = 'post-promotions/track';
-  static String promotionUpdateStatus = 'post-promotions/update-status';
-  static String promotionCancel = 'post-promotions/cancel';
   static String getPromotedPosts =
       'posts/post-promotion-ad?expand=user,postPromotionData,user,postPromotionData,contentReferenceDetail.categoryDetails,contentReferenceDetail.pollOptions,user.isFollowing,user.subscriptionPlanUser,user.userLiveDetail,clubDetail.createdByUser,clubDetail.totalJoinedUser,originPost.user,isFavorite,originPost,pollDetails,pollDetails.pollOptions';
-
-  //*********** Wallet deposit ***********//
-  static String depositMethods = 'deposits/methods';
-  static String depositCreate = 'deposits/create';
-  static String depositRequests = 'deposits/requests';
 
   //*********** Shop ***********//
   static String postAd = "ads";

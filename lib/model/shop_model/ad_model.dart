@@ -30,6 +30,14 @@ class AdModel {
   String? phone;
   String? address;
 
+  // marketplace (seller products)
+  int stock = 1;
+  double deliveryFeeInside = 0;
+  double deliveryFeeOutside = 0;
+  bool allowWallet = true;
+  bool allowCod = true;
+  bool isShopProduct = false;
+
   late List<XFile> pickedImages = [];
 
   bool isThirdPartyAds = false;
@@ -93,7 +101,15 @@ class AdModel {
       isDeal: json["is_deal"],
       dealPrice: json["deal_price"],
       phone: json["phone"],
-    );
+    )
+      ..stock = int.tryParse('${json["stock"] ?? 1}') ?? 1
+      ..deliveryFeeInside =
+          double.tryParse('${json["delivery_fee_inside"] ?? 0}') ?? 0
+      ..deliveryFeeOutside =
+          double.tryParse('${json["delivery_fee_outside"] ?? 0}') ?? 0
+      ..allowWallet = '${json["allow_wallet"] ?? 1}' != '0'
+      ..allowCod = '${json["allow_cod"] ?? 1}' != '0'
+      ..isShopProduct = '${json["is_shop_product"] ?? 0}' == '1';
   }
 
   Map<String, dynamic> toJson() => {
@@ -119,6 +135,11 @@ class AdModel {
         "phone": phone,
         "featured": featured.toString() ,
         "currency": currency,
+        "stock": stock,
+        "delivery_fee_inside": deliveryFeeInside,
+        "delivery_fee_outside": deliveryFeeOutside,
+        "allow_wallet": allowWallet ? 1 : 0,
+        "allow_cod": allowCod ? 1 : 0,
       };
 
   bool canEdit() {

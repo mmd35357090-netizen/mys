@@ -1,5 +1,5 @@
 import 'package:foap/screens/shop_feature/home/shop_categories.dart';
-import 'package:foap/screens/shop_feature/my_ads/my_ads.dart';
+import 'package:foap/screens/marketplace/seller_hub.dart';
 import '../../../helper/imports/common_import.dart';
 import 'fav_list.dart';
 import 'marketplace_screen.dart';
@@ -28,7 +28,7 @@ class ShopDashboard extends StatelessWidget {
     const Marketplace(),
     const FavProductsListScreen(),
     ShopCategories(),
-    const MyAds(),
+    const SellerHub(),
   ];
 
   @override

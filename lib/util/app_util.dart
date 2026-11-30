@@ -4,7 +4,7 @@ import '../components/timer_view.dart';
 
 class AppUtil {
   static DateTime convertToDateTime(int value) {
-    return DateTime.fromMillisecondsSinceEpoch(value * 1000).toUtc();
+    return DateTime.fromMillisecondsSinceEpoch(value * 1000); // local time (was .toUtc(): shown 6h behind in Bangladesh)
   }
 
   static showToast({required String message, required bool isSuccess}) {
