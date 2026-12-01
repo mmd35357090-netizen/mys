@@ -71,7 +71,7 @@ class ChatApi {
     var url = NetworkConstantsUtil.deleteChatGroup + roomId.toString();
 
     await ApiWrapper().getApi(url: url).then((result) {
-      resultCallback(result?.status == true, result?.message ?? '');
+      resultCallback(result?.success == true, result?.message ?? '');
     });
   }
 

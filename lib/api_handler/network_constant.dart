@@ -416,4 +416,81 @@ class NetworkConstantsUtil {
       "subscriptions/subscriber-list?user_id={{user_id}}&expand=subscribedPlanStatus,subscriberDetail,subscriberDetail.subscribedStatus";
   static String mySubscription =
       "subscriptions/my-subscription-list?expand=subscribedPlanStatus,subscriptionUserDetail,subscriptionUserDetail.subscribedStatus";
+
+  // ---------- routes added by later features (names match the server's UrlRule list) ----------
+  // friends
+  static String myFriends = 'followers/my-friends?per-page=20';
+  static String mySentFollowRequests =
+      'followers/my-following-request?per-page=20';
+  static String cancelSentFollowRequest = 'followers/cancel-request';
+
+  // wallet / coins
+  static String coinHistory = 'payments/coin-history';
+  static String sendCoin = 'payments/send-coin';
+
+  // collections
+  static String collections = 'collections';
+  static String collectionAddPost = 'collections/add-post';
+  static String collectionRemovePost = 'collections/remove-post';
+
+  // event tickets
+  static String createEventTicket = 'events/create-ticket';
+  static String updateEventTicket = 'events/update-ticket';
+
+  // creator pool
+  static String creatorAdImpression = 'creator-pool/impression';
+  static String creatorPoolStatus = 'creator-pool/status';
+  static String creatorDashboard = 'creator-pool/dashboard';
+
+  // dating
+  static String datingRewind = 'datings/rewind';
+  static String datingBoost = 'datings/boost';
+  static String datingPause = 'datings/pause';
+  static String datingStatus = 'datings/status';
+  static String datingProfilePhotos = 'datings/profile-photos?user_id=';
+  static String datingPackages = 'datings/subscription-package';
+  static String subscribeDatingPackage = 'datings/subscribe-package';
+
+  // manual deposits
+  static String depositMethods = 'deposits/methods';
+  static String depositCreate = 'deposits/create';
+  static String depositRequests = 'deposits/requests';
+
+  // pickleball
+  static String pickleballCourts = 'pickleball-courts';
+  static String pickleballMatches = 'pickleballs/match-list';
+  static String pickleballMatchDetail = 'pickleballs';
+  static String pickleballCreateMatch = 'pickleballs/create-match';
+  static String pickleballReplyInvitation =
+      'pickleballs/reply-match-invitation';
+  static String pickleballAddPlayer = 'pickleballs/add-team-player';
+  static String pickleballRemovePlayer = 'pickleballs/remove-team-player';
+  static String pickleballTopPlayers = 'pickleballs/top-player';
+  static String pickleballDeclareResult = 'pickleballs/declare-match-result';
+
+  // podcast host favourites
+  static String podcastAddFavorite = 'podcasts/add-favorite';
+  static String podcastRemoveFavorite = 'podcasts/remove-favorite';
+
+  // post promotion (boost)
+  static String promotionPricing = 'post-promotions/pricing';
+  static String promotionEstimate = 'post-promotions/estimate';
+  static String promotionCampaigns = 'post-promotions/campaigns';
+  static String promotionReport = 'post-promotions/report';
+  static String promotionTrack = 'post-promotions/track';
+  static String promotionUpdateStatus = 'post-promotions/update-status';
+  static String promotionCancel = 'post-promotions/cancel';
+
+  // relations
+  static String relationTypes = 'relations';
+  static String relationInvite = 'relations/invite';
+  static String myRelationInvitations =
+      'relations/my-invitation?expand=relationShip,createdBy,user';
+  static String myRelations =
+      'relations/my-relation?expand=relationShip,createdBy,user';
+  static String updateRelationInvitation = 'relations/update-invitation';
+
+  // voice / video / live tokens
+  static String rtcConfig = 'rtc/config';
+  static String rtcLiveToken = 'rtc/live-token';
 }
