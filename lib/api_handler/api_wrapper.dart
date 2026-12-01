@@ -57,7 +57,7 @@ class ApiResponse {
 class ApiWrapper {
   final JsonDecoder _decoder = const JsonDecoder();
 
-  Future<ApiResponse?> getApiWithoutToken({required String url}) async {
+  Future<ApiResponse?> _getApiWithoutTokenRaw({required String url}) async {
     String urlString = '${NetworkConstantsUtil.baseUrl}$url';
 
     // final connectivityResult = await (Connectivity().checkConnectivity());
@@ -86,12 +86,9 @@ class ApiWrapper {
     //return null;
   }
 
-  Future<ApiResponse?> getApi({required String url}) async {
+  Future<ApiResponse?> _getApiRaw({required String url}) async {
     String? authKey = await SharedPrefs().getAuthorizationKey();
     String urlString = '${NetworkConstantsUtil.baseUrl}$url';
-
-    print('authKey $authKey');
-    print('urlString $urlString');
     // final connectivityResult = await (Connectivity().checkConnectivity());
     //
     // if (!connectivityResult.contains(ConnectivityResult.none)) {
@@ -118,7 +115,7 @@ class ApiWrapper {
     //return null;
   }
 
-  Future<ApiResponse?> postApi(
+  Future<ApiResponse?> _postApiRaw(
       {required String url, required dynamic param}) async {
     String? authKey = await SharedPrefs().getAuthorizationKey();
 
@@ -128,10 +125,6 @@ class ApiWrapper {
     //   return null;
     // }
 
-    print('urlString $urlString');
-    print('authKey $authKey');
-    print('param $param');
-
     return http.post(Uri.parse(urlString),
         body: jsonEncode(param),
         headers: {
@@ -139,13 +132,12 @@ class ApiWrapper {
           'Content-Type': 'application/json'
         }).then((http.Response response) async {
       dynamic data = _decoder.convert(response.body);
-      print('data $data');
 
       return ApiResponse.fromJson(data);
     });
   }
 
-  Future<ApiResponse?> putApi(
+  Future<ApiResponse?> _putApiRaw(
       {required String url, required dynamic param}) async {
     String? authKey = await SharedPrefs().getAuthorizationKey();
     Loader.show(status: loadingString.tr);
@@ -164,7 +156,7 @@ class ApiWrapper {
     });
   }
 
-  Future<ApiResponse?> deleteApi({required String url}) async {
+  Future<ApiResponse?> _deleteApiRaw({required String url}) async {
     String? authKey = await SharedPrefs().getAuthorizationKey();
     Loader.show(status: loadingString.tr);
 
@@ -179,7 +171,7 @@ class ApiWrapper {
     });
   }
 
-  Future<ApiResponse?> postApiWithoutToken(
+  Future<ApiResponse?> _postApiWithoutTokenRaw(
       {required String url, required dynamic param}) async {
     return http
         .post(Uri.parse('${NetworkConstantsUtil.baseUrl}$url'),
@@ -190,7 +182,7 @@ class ApiWrapper {
     });
   }
 
-  Future<ApiResponse?> multipartImageUpload(
+  Future<ApiResponse?> _multipartImageUploadRaw(
       {required String url, required Uint8List imageFileData}) async {
     Loader.show(status: loadingString.tr);
 
@@ -214,7 +206,7 @@ class ApiWrapper {
     });
   }
 
-  Future<ApiResponse?> uploadFile(
+  Future<ApiResponse?> _uploadFileRaw(
       {required String file,
       required UploadMediaType type,
       required GalleryMediaType mediaType,
@@ -275,4 +267,59 @@ class ApiWrapper {
 
     return ApiResponse.fromJson(data);
   }
+
+  // ---- Safe public API: a network error, timeout or non-JSON reply must never
+  // leave the loader stuck (that froze the screen until the app was closed).
+  Future<ApiResponse?> _safe(Future<ApiResponse?> Function() call,
+      {Duration timeout = const Duration(seconds: 45)}) async {
+    try {
+      return await call().timeout(timeout);
+    } catch (e) {
+      // ignore: avoid_print
+      print('API error: $e');
+      Loader.dismiss();
+      return null;
+    }
+  }
+
+  Future<ApiResponse?> getApiWithoutToken({required String url}) =>
+      _safe(() => _getApiWithoutTokenRaw(url: url));
+
+  Future<ApiResponse?> getApi({required String url}) =>
+      _safe(() => _getApiRaw(url: url));
+
+  Future<ApiResponse?> postApi({required String url, required dynamic param}) =>
+      _safe(() => _postApiRaw(url: url, param: param));
+
+  Future<ApiResponse?> putApi({required String url, required dynamic param}) =>
+      _safe(() => _putApiRaw(url: url, param: param));
+
+  Future<ApiResponse?> deleteApi({required String url}) =>
+      _safe(() => _deleteApiRaw(url: url));
+
+  Future<ApiResponse?> postApiWithoutToken(
+          {required String url, required dynamic param}) =>
+      _safe(() => _postApiWithoutTokenRaw(url: url, param: param));
+
+  Future<ApiResponse?> multipartImageUpload(
+          {required String url, required Uint8List imageFileData}) =>
+      _safe(() => _multipartImageUploadRaw(url: url, imageFileData: imageFileData),
+          timeout: const Duration(minutes: 3));
+
+  Future<ApiResponse?> uploadFile(
+          {required String file,
+          required UploadMediaType type,
+          required GalleryMediaType mediaType,
+          required String url,
+          bool showLoader = true,
+          void Function(int sent, int total)? onProgress}) =>
+      _safe(
+          () => _uploadFileRaw(
+              file: file,
+              type: type,
+              mediaType: mediaType,
+              url: url,
+              showLoader: showLoader,
+              onProgress: onProgress),
+          timeout: const Duration(minutes: 10));
 }

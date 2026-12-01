@@ -30,6 +30,25 @@ class _SellerApplyScreenState extends State<SellerApplyScreen> {
   final city = TextEditingController();
   final List<_Doc> docs = [];
   bool uploading = false;
+  bool checking = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkExisting();
+  }
+
+  /// An application that is pending/approved/suspended must never show the form again.
+  Future<void> _checkExisting() async {
+    final r = await MarketplaceApi.sellerMe();
+    if (!mounted) return;
+    final seller = r?['seller'];
+    if (seller != null && r?['can_apply'] != true) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() => checking = false);
+  }
 
   Future<void> addDoc() async {
     final title = await mpAskText(
@@ -77,12 +96,22 @@ class _SellerApplyScreenState extends State<SellerApplyScreen> {
     if (r != null) {
       AppUtil.showToast(
           message: '${r['message'] ?? 'Submitted'}', isSuccess: true);
-      Get.back(result: true);
+      if (mounted) Navigator.of(context).pop(true);
+    } else {
+      // e.g. "already being reviewed": go back so the status card is shown
+      final again = await MarketplaceApi.sellerMe();
+      if (again?['seller'] != null && again?['can_apply'] != true && mounted) {
+        Navigator.of(context).pop(true);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (checking) {
+      return mpPage('Become a seller',
+          const Center(child: CircularProgressIndicator()));
+    }
     return mpPage(
         'Become a seller',
         ListView(padding: const EdgeInsets.all(16), children: [

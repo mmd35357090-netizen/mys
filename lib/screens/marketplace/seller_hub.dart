@@ -87,8 +87,8 @@ class _SellerHubState extends State<SellerHub> {
             style: TextStyle(color: Colors.grey)),
         const SizedBox(height: 12),
         mpButton('Become a seller', () async {
-          final ok = await Get.to(() => const SellerApplyScreen());
-          if (ok == true) load();
+          await Get.to(() => const SellerApplyScreen());
+          load();
         }),
       ]);
     } else {
@@ -118,8 +118,8 @@ class _SellerHubState extends State<SellerHub> {
       ])));
       if (status == 3 && data?['can_apply'] == true) {
         items.add(mpButton('Apply again', () async {
-          final ok = await Get.to(() => const SellerApplyScreen());
-          if (ok == true) load();
+          await Get.to(() => const SellerApplyScreen());
+          load();
         }));
       }
       if (status == 1) {
