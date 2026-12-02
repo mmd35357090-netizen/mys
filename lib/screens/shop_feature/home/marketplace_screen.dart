@@ -1,14 +1,14 @@
 import 'package:foap/helper/imports/common_import.dart';
-import 'package:foap/model/shop_model/advertisement.dart';
+import 'package:foap/screens/marketplace/checkout_screen.dart';
+import 'package:foap/screens/marketplace/my_orders.dart';
+import 'package:foap/screens/marketplace/seller_hub.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
 import '../../../model/shop_model/ad_model.dart';
 import 'package:foap/controllers/shop/shop_controller.dart';
-import '../components/ad_card.dart';
-import '../components/advertisement_card.dart';
-import '../components/category_card.dart';
 import 'ad_detail_screen.dart';
-import 'see_all_ads_screen.dart';
 
+/// E-commerce style shop home: search, categories, sort & filters,
+/// trust strip and a product grid with price / discount / stock / buy button.
 class Marketplace extends StatefulWidget {
   const Marketplace({super.key});
 
@@ -17,16 +17,41 @@ class Marketplace extends StatefulWidget {
 }
 
 class _MarketplaceState extends State<Marketplace> {
-  ShopController shopController = Get.find();
-  RefreshController refreshController =
+  final ShopController shopController = Get.find();
+  final RefreshController refreshController =
       RefreshController(initialRefresh: false);
+
+  int? _category; // null = all
+  String _sort = 'new'; // new | low | high
+  bool _shopOnly = false;
+  bool _inStock = false;
 
   @override
   void initState() {
     super.initState();
     shopController.getCategories(() {});
     shopController.loadAds(() {});
-    shopController.loadMoreThirdPartyAds(() {});
+  }
+
+  double _price(AdModel a) {
+    final double d = a.isDeal == 1 && a.dealPrice != null
+        ? a.dealPrice!
+        : (double.tryParse('${a.price ?? 0}') ?? 0);
+    return d;
+  }
+
+  List<AdModel> _visible() {
+    var list = shopController.ads.toList();
+    if (_shopOnly) list = list.where((a) => a.isShopProduct).toList();
+    if (_inStock) {
+      list = list.where((a) => !a.isShopProduct || a.stock > 0).toList();
+    }
+    if (_sort == 'low') {
+      list.sort((a, b) => _price(a).compareTo(_price(b)));
+    } else if (_sort == 'high') {
+      list.sort((a, b) => _price(b).compareTo(_price(a)));
+    }
+    return list;
   }
 
   @override
@@ -38,25 +63,52 @@ class _MarketplaceState extends State<Marketplace> {
           backNavigationBar(title: shopString.tr),
           Expanded(
             child: SingleChildScrollView(
-                child: Column(children: [
-              SFSearchBar(
-                  onSearchCompleted: (value) {},
-                  onSearchChanged: (value) {
-                    if (value.length > 2) {
-                      shopController.setSearchText(value);
-                    } else {
-                      shopController.setSearchText(null);
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SFSearchBar(
+                      onSearchCompleted: (value) {},
+                      onSearchChanged: (value) {
+                        if (value.length > 2) {
+                          shopController.setSearchText(value);
+                        } else {
+                          shopController.setSearchText(null);
+                        }
+                      }).round(10).p(DesignConstants.horizontalPadding),
+                  _quickActions(),
+                  _trustStrip(),
+                  Obx(() => shopController.categories.isNotEmpty
+                      ? _categoryChips()
+                      : const SizedBox.shrink()),
+                  _sortFilterBar(),
+                  Obx(() {
+                    final items = _visible();
+                    if (items.isEmpty) {
+                      return emptyData(
+                          title: noProductFoundString.tr,
+                          subTitle: pleaseModifyYourSearch.tr);
                     }
-                  }).round(10).p(DesignConstants.horizontalPadding),
-              Obx(() => shopController.categories.isNotEmpty
-                  ? categoryView()
-                  : Container()),
-              Obx(() => shopController.ads.isNotEmpty
-                  ? adsSegment(shopController.ads)
-                  : emptyData(
-                      title: noProductFoundString.tr,
-                      subTitle: pleaseModifyYourSearch.tr)),
-            ])).addPullToRefresh(
+                    return GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: EdgeInsets.all(DesignConstants.horizontalPadding),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              childAspectRatio: 0.56,
+                              mainAxisSpacing: 12,
+                              crossAxisSpacing: 12),
+                      itemCount: items.length,
+                      itemBuilder: (ctx, i) => _ProductCard(
+                        ad: items[i],
+                        onFav: () => shopController.favUnfavAd(items[i]),
+                      ),
+                    );
+                  }),
+                  const SizedBox(height: 40),
+                ],
+              ),
+            ).addPullToRefresh(
                 refreshController: refreshController,
                 onRefresh: () {
                   shopController.refreshAds(() {
@@ -76,121 +128,275 @@ class _MarketplaceState extends State<Marketplace> {
     );
   }
 
-  Widget categoryView() {
-    return Obx(() => SizedBox(
-          height: 120,
-          child: GridView.builder(
-            padding: EdgeInsets.only(left: DesignConstants.horizontalPadding),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2, childAspectRatio: 0.35),
-            scrollDirection: Axis.horizontal,
-            itemCount: shopController.categories.length,
-            itemBuilder: (context, index) {
-              return CategoryCard(
-                  category: shopController.categories[index],
-                  callback: () {
-                    shopController
-                        .setCategoryId(shopController.categories[index].id);
-
-                    Get.to(() => const SeeAllAdListing())!.then((value) {
-                      shopController.setCategoryId(null);
-                    });
-                  });
-            },
+  Widget _quickActions() {
+    final Color c = AppColorConstants.themeColor;
+    Widget chip(IconData i, String t, VoidCallback f) => Expanded(
+          child: Material(
+            color: c.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: f,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(i, size: 20, color: c),
+                  const SizedBox(width: 8),
+                  Text(t,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w600, color: c, fontSize: 13)),
+                ]),
+              ),
+            ),
           ),
-        ).bP8);
+        );
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: DesignConstants.horizontalPadding),
+      child: Row(children: [
+        chip(Icons.shopping_bag_outlined, 'My orders',
+            () => Get.to(() => const MyOrdersScreen())),
+        const SizedBox(width: 10),
+        chip(Icons.storefront_outlined, 'Sell on C2F',
+            () => Get.to(() => const SellerHub(standalone: true))),
+      ]),
+    );
   }
 
-  Widget adsSegment(
-    List<AdModel> ads,
-  ) {
+  Widget _trustStrip() {
+    Widget item(IconData i, String t) => Expanded(
+            child: Column(children: [
+          Icon(i, size: 20, color: Colors.green),
+          const SizedBox(height: 4),
+          Text(t,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 10.5,
+                  color: AppColorConstants.subHeadingTextColor)),
+        ]));
+    return Container(
+      margin: EdgeInsets.fromLTRB(DesignConstants.horizontalPadding, 12,
+          DesignConstants.horizontalPadding, 4),
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(
+          color: AppColorConstants.cardColor,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+              color: AppColorConstants.dividerColor.withValues(alpha: 0.5),
+              width: 0.6)),
+      child: Row(children: [
+        item(Icons.verified_outlined, 'Verified\nsellers'),
+        item(Icons.lock_outline, 'Escrow\nprotection'),
+        item(Icons.payments_outlined, 'Wallet or\nCash on delivery'),
+      ]),
+    );
+  }
+
+  Widget _chip(String label, bool on, VoidCallback f) => Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: ChoiceChip(
+          label: Text(label,
+              style: TextStyle(
+                  color: on ? Colors.white : AppColorConstants.mainTextColor,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13)),
+          selected: on,
+          selectedColor: AppColorConstants.themeColor,
+          onSelected: (_) => f(),
+        ),
+      );
+
+  Widget _categoryChips() {
+    return Obx(() => SizedBox(
+          height: 46,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.fromLTRB(DesignConstants.horizontalPadding, 8,
+                DesignConstants.horizontalPadding, 0),
+            children: [
+              _chip('All', _category == null, () {
+                setState(() => _category = null);
+                shopController.setCategoryId(null);
+              }),
+              for (final c in shopController.categories)
+                _chip(c.name, _category == c.id, () {
+                  setState(() => _category = c.id);
+                  shopController.setCategoryId(c.id);
+                }),
+            ],
+          ),
+        ));
+  }
+
+  Widget _sortFilterBar() {
     return SizedBox(
-      height: (ads.length * 270) +
-          (shopController.usedThirdPartyAdvertisement.length * 250),
-      child: GridView.builder(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            childAspectRatio: 0.6,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10),
-        padding: EdgeInsets.all(DesignConstants.horizontalPadding),
-        itemCount: ads.length,
-        physics: const NeverScrollableScrollPhysics(),
-        itemBuilder: (BuildContext context, int index) {
-          return AdCard(
-              ad: ads[index],
-              pressed: () {
-                Get.to(() => AdDetailScreen(ads[index]));
-              },
-              favPressed: () {
-                shopController.favUnfavAd(ads[index]);
-              });
-        },
-        // separatorBuilder: (BuildContext context, int index) {
-        //   if ((index % AppConfigConstants.showAdvertiesmentAfter == 0 &&
-        //       shopController.thirdPartyAdvertisement.length >
-        //           (index / AppConfigConstants.showAdvertiesmentAfter))) {
-        //     Advertisement ad = (shopController.thirdPartyAdvertisement[
-        //         (index / AppConfigConstants.showAdvertiesmentAfter).round()]);
-        //     shopController.addUsersThirdPartyAds(ad);
-        //     return getAdvertisementView(ad);
-        //   }
-        //   return const SizedBox(
-        //     height: 10,
-        //   );
-        // }
+      height: 46,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.fromLTRB(DesignConstants.horizontalPadding, 4,
+            DesignConstants.horizontalPadding, 0),
+        children: [
+          _chip('Newest', _sort == 'new', () => setState(() => _sort = 'new')),
+          _chip('Price: low to high', _sort == 'low',
+              () => setState(() => _sort = 'low')),
+          _chip('Price: high to low', _sort == 'high',
+              () => setState(() => _sort = 'high')),
+          _chip('Shop products', _shopOnly,
+              () => setState(() => _shopOnly = !_shopOnly)),
+          _chip('In stock', _inStock, () => setState(() => _inStock = !_inStock)),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProductCard extends StatefulWidget {
+  final AdModel ad;
+  final VoidCallback onFav;
+  const _ProductCard({required this.ad, required this.onFav});
+
+  @override
+  State<_ProductCard> createState() => _ProductCardState();
+}
+
+class _ProductCardState extends State<_ProductCard> {
+  @override
+  Widget build(BuildContext context) {
+    final AdModel a = widget.ad;
+    final bool sold = a.isSold;
+    final bool out = a.isShopProduct && a.stock < 1;
+    final bool canBuy = !sold && !out;
+    final double base = double.tryParse('${a.price ?? 0}') ?? 0;
+    final bool deal = a.isDeal == 1 && a.dealPrice != null && base > 0;
+    final int off = deal ? (((base - a.dealPrice!) / base) * 100).round() : 0;
+    final String cur = a.currency ?? '\$';
+    final Color theme = AppColorConstants.themeColor;
+
+    return GestureDetector(
+      onTap: () => Get.to(() => AdDetailScreen(a)),
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppColorConstants.cardColor,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+              color: AppColorConstants.dividerColor.withValues(alpha: 0.5),
+              width: 0.6),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          AspectRatio(
+            aspectRatio: 1,
+            child: Stack(fit: StackFit.expand, children: [
+              a.images.isEmpty
+                  ? Container(
+                      color: Colors.grey.withValues(alpha: 0.15),
+                      child: const Icon(Icons.shopping_bag_outlined, size: 36))
+                  : CachedNetworkImage(
+                      imageUrl: a.images.first,
+                      fit: BoxFit.cover,
+                      errorWidget: (c, u, e) => const Icon(Icons.broken_image),
+                    ),
+              Positioned(
+                top: 8,
+                left: 8,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (off > 0) _tag('-$off%', Colors.red),
+                  if (a.featured == 1) _tag('Featured', Colors.amber, dark: true),
+                  if (sold || out) _tag(sold ? 'Sold' : 'Out of stock', Colors.black87),
+                ]),
+              ),
+              Positioned(
+                top: 6,
+                right: 6,
+                child: GestureDetector(
+                  onTap: () {
+                    setState(() => a.isFavorite = a.isFavorite == 1 ? 0 : 1);
+                    widget.onFav();
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.9),
+                        shape: BoxShape.circle),
+                    child: Icon(
+                        a.isFavorite == 1 ? Icons.favorite : Icons.favorite_border,
+                        size: 18,
+                        color: a.isFavorite == 1 ? Colors.red : Colors.grey[700]),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text((a.title ?? '').trim(),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 13.5, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text(a.finalPriceString,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: theme)),
+                  if (deal) ...[
+                    const SizedBox(width: 6),
+                    Text('$cur ${base.toStringAsFixed(2)}',
+                        style: const TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey,
+                            decoration: TextDecoration.lineThrough)),
+                  ],
+                ]),
+                if (a.isShopProduct && canBuy && a.stock <= 5)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text('Only ${a.stock} left',
+                        style: const TextStyle(fontSize: 11, color: Colors.orange)),
+                  ),
+                const Spacer(),
+                SizedBox(
+                  width: double.infinity,
+                  height: 32,
+                  child: ElevatedButton(
+                    onPressed: !canBuy
+                        ? null
+                        : () => a.isShopProduct
+                            ? Get.to(() => CheckoutScreen(a))
+                            : Get.to(() => AdDetailScreen(a)),
+                    style: ElevatedButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        backgroundColor: theme,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8))),
+                    child: Text(
+                        !canBuy
+                            ? 'Unavailable'
+                            : a.isShopProduct
+                                ? 'Buy now'
+                                : 'View',
+                        style: const TextStyle(color: Colors.white, fontSize: 13)),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ]),
       ),
     );
   }
 
-  Widget getAdvertisementView(Advertisement ad) {
-    return (ad.isVideoAd() == true)
-        ? SizedBox(
-            height: 250,
-            child: AdvertisementCard(
-                advertisement: ad,
-                pressed: () {
-                  // Get.to(() => VideoPlayerScreen(
-                  //     videoUrl: (thirdPartyAdvertiesments[
-                  //             (index / AppConfigConstants.showAdvertiesmentAfter)
-                  //                 .round()] as Advertisement)
-                  //         .video!));
-                }),
-          ).vp(10)
-        : SizedBox(
-                height: 250,
-                child: CachedNetworkImage(imageUrl: ad.image, fit: BoxFit.cover)
-                    .p8)
-            .vp(10)
-            .ripple(() {
-            // Get.to(() => EnlargeImageViewScreen((thirdPartyAdvertiesments[
-            //             (index / AppConfigConstants.showAdvertiesmentAfter).round()]
-            //         as Advertisement)
-            //     .image));
-          });
-  }
-
-// Widget promoBannerView() {
-//   double width = Get.width;
-//   return Obx(() => SizedBox(
-//         height: 200,
-//         child: ListView.builder(
-//           padding: const EdgeInsets.only(left: 16),
-//           scrollDirection: Axis.horizontal,
-//           itemCount: shopController.promoBannerPacks.length,
-//           itemBuilder: (context, index) {
-//             return Image.network(shopController.promoBannerPacks[index].image,
-//                     fit: BoxFit.cover, width: width - 32)
-//                 .round(20)
-//                 .rP8
-//                 .ripple(() {
-//               SearchModel searchModel = SearchModel();
-//               searchModel.bannerId =
-//                   shopController.promoBannerPacks[index].id;
-//               Get.to(() => SeeAllPropertyScreen(searchModel));
-//             });
-//           },
-//         ),
-//       ));
-// }
+  Widget _tag(String t, Color c, {bool dark = false}) => Container(
+        margin: const EdgeInsets.only(bottom: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(6)),
+        child: Text(t,
+            style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: dark ? Colors.black : Colors.white)),
+      );
 }

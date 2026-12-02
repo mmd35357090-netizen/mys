@@ -52,6 +52,54 @@ class _SellerHubState extends State<SellerHub> {
     });
   }
 
+  Widget _stat(String label, String value, String sub) => Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        decoration: BoxDecoration(
+            color: Colors.grey.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(12)),
+        child: Column(children: [
+          Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+          const SizedBox(height: 4),
+          Text(value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 2),
+          Text(sub,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 10, color: Colors.grey)),
+        ]),
+      ));
+
+  Widget _tile(IconData icon, String label, VoidCallback onTap,
+      {bool primary = false}) {
+    final Color c = AppColorConstants.themeColor;
+    return Expanded(
+        child: Material(
+      color: primary ? c : c.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
+          child: Column(children: [
+            Icon(icon, size: 28, color: primary ? Colors.white : c),
+            const SizedBox(height: 8),
+            Text(label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: primary ? Colors.white : c)),
+          ]),
+        ),
+      ),
+    ));
+  }
+
   Widget body() {
     if (loading) return const Center(child: CircularProgressIndicator());
     final seller = data?['seller'] as Map?;
@@ -108,12 +156,23 @@ class _SellerHubState extends State<SellerHub> {
           Text('${seller['admin_message']}', style: const TextStyle(color: Colors.red)),
         ],
         if (status == 10) ...[
-          const SizedBox(height: 8),
-          mpRow('Plan', planActive ? '${seller['plan']?['name']} until ${mpDate(seller['plan_expires_at']).split(' ').first}' : 'No active plan'),
-          mpRow('Products', '${seller['products_used']} / ${seller['product_limit']}'),
-          mpRow('Commission', '${mpNum(seller['commission_percent'])}%'),
-          if (mpNum(seller['commission_due']) > 0)
+          const SizedBox(height: 12),
+          Row(children: [
+            _stat(
+                'Plan',
+                planActive ? '${seller['plan']?['name']}' : 'None',
+                planActive
+                    ? 'until ${mpDate(seller['plan_expires_at']).split(' ').first}'
+                    : 'Choose a plan'),
+            const SizedBox(width: 8),
+            _stat('Products', '${seller['products_used']} / ${seller['product_limit']}', 'listed'),
+            const SizedBox(width: 8),
+            _stat('Commission', '${mpNum(seller['commission_percent'])}%', 'per sale'),
+          ]),
+          if (mpNum(seller['commission_due']) > 0) ...[
+            const SizedBox(height: 8),
             mpRow('Commission due (COD)', mpMoney(seller['commission_due'])),
+          ],
         ],
       ])));
       if (status == 3 && data?['can_apply'] == true) {
@@ -128,17 +187,26 @@ class _SellerHubState extends State<SellerHub> {
       }
       if (status == 10) {
         items.addAll([
-          mpButton(planActive ? 'Change / renew plan' : 'Choose a plan', () async {
-            final ok = await Get.to(() => SellerPlansScreen(
-                walletBalance: wallet, currentPlanId: mpInt(seller['plan_id'])));
-            if (ok == true) load();
-          }),
+          const SizedBox(height: 4),
+          Row(children: [
+            _tile(Icons.add_box_outlined, 'Add product', () => mpStartAddProduct(),
+                primary: true),
+            const SizedBox(width: 10),
+            _tile(Icons.inventory_2_outlined, 'My products',
+                () => Get.to(() => const MyAds())),
+          ]),
           const SizedBox(height: 10),
-          mpButton('Add product', () => mpStartAddProduct(), outlined: true),
-          const SizedBox(height: 10),
-          mpButton('My products', () => Get.to(() => const MyAds()), outlined: true),
-          const SizedBox(height: 10),
-          mpButton('Orders to fulfil', () => Get.to(() => const SellerOrdersScreen()), outlined: true),
+          Row(children: [
+            _tile(Icons.local_shipping_outlined, 'Orders to fulfil',
+                () => Get.to(() => const SellerOrdersScreen())),
+            const SizedBox(width: 10),
+            _tile(Icons.workspace_premium_outlined,
+                planActive ? 'Change / renew plan' : 'Choose a plan', () async {
+              await Get.to(() => SellerPlansScreen(
+                  walletBalance: wallet, currentPlanId: mpInt(seller['plan_id'])));
+              load();
+            }),
+          ]),
         ]);
       }
     }
