@@ -6,6 +6,8 @@ import 'package:foap/screens/shop_feature/my_ads/my_ads.dart';
 import 'package:foap/screens/shop_feature/post_ad/choose_category.dart';
 import 'mp_widgets.dart';
 import 'my_orders.dart';
+import 'cart_screen.dart';
+import 'address_screens.dart';
 import 'seller_apply.dart';
 import 'seller_orders.dart';
 import 'seller_plans.dart';
@@ -121,6 +123,22 @@ class _SellerHubState extends State<SellerHub> {
             Icon(Icons.shopping_bag_outlined),
             SizedBox(width: 10),
             Expanded(child: Text('My purchases')),
+            Icon(Icons.chevron_right),
+          ])),
+      mpCard(
+          onTap: () => Get.to(() => const CartScreen()),
+          child: const Row(children: [
+            Icon(Icons.shopping_cart_outlined),
+            SizedBox(width: 10),
+            Expanded(child: Text('My cart')),
+            Icon(Icons.chevron_right),
+          ])),
+      mpCard(
+          onTap: () => Get.to(() => const AddressListScreen()),
+          child: const Row(children: [
+            Icon(Icons.location_on_outlined),
+            SizedBox(width: 10),
+            Expanded(child: Text('Saved addresses')),
             Icon(Icons.chevron_right),
           ])),
       const SizedBox(height: 8),

@@ -5,6 +5,10 @@ import 'package:foap/helper/imports/profile_imports.dart';
 import '../../../model/shop_model/ad_model.dart';
 import 'enlarge_imageview.dart';
 import '../../marketplace/checkout_screen.dart';
+import '../../marketplace/ecom_widgets.dart';
+import '../../marketplace/store_screen.dart';
+import '../../marketplace/cart_screen.dart';
+import '../../../api_handler/apis/ecom_api.dart';
 
 class AdDetailScreen extends StatefulWidget {
   final AdModel adModel;
@@ -142,6 +146,15 @@ class AdDetailState extends State<AdDetailScreen> {
                       ],
                     ).hp(25),
                     if (widget.adModel.isShopProduct) buyBox(),
+                    if (widget.adModel.isShopProduct && widget.adModel.sellerId > 0)
+                      Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 25),
+                          child: OutlinedButton.icon(
+                              onPressed: () => Get.to(() => StoreScreen(widget.adModel.sellerId)),
+                              icon: const Icon(Icons.storefront_outlined),
+                              label: const Text('Visit seller store'))),
+                    if (widget.adModel.isShopProduct && widget.adModel.id != null)
+                      ReviewsBlock(adId: widget.adModel.id!),
                     GestureDetector(
                             onTap: () => {
                                   Get.to(() => OtherUserProfile(
@@ -359,6 +372,26 @@ class AdDetailState extends State<AdDetailScreen> {
                     borderRadius: BorderRadius.circular(10))),
             child: const Text('Buy now',
                 style: TextStyle(color: Colors.white)),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          height: 46,
+          child: OutlinedButton.icon(
+            onPressed: out
+                ? null
+                : () async {
+                    final ok = await EcomApi.cartAdd(a.id ?? 0);
+                    if (ok) {
+                      AppUtil.showToast(message: 'Added to cart', isSuccess: true);
+                      Get.to(() => const CartScreen());
+                    }
+                  },
+            icon: const Icon(Icons.add_shopping_cart),
+            label: const Text('Add to cart'),
+            style: OutlinedButton.styleFrom(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
           ),
         ),
       ]),

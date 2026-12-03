@@ -2,6 +2,9 @@ import 'package:foap/helper/imports/common_import.dart';
 import 'package:foap/screens/marketplace/checkout_screen.dart';
 import 'package:foap/screens/marketplace/my_orders.dart';
 import 'package:foap/screens/marketplace/seller_hub.dart';
+import 'package:foap/screens/marketplace/cart_screen.dart';
+import 'package:foap/screens/marketplace/ecom_widgets.dart';
+import 'package:foap/api_handler/apis/ecom_api.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
 import '../../../model/shop_model/ad_model.dart';
 import 'package:foap/controllers/shop/shop_controller.dart';
@@ -31,6 +34,7 @@ class _MarketplaceState extends State<Marketplace> {
     super.initState();
     shopController.getCategories(() {});
     shopController.loadAds(() {});
+    EcomApi.refreshCartCount();
   }
 
   double _price(AdModel a) {
@@ -95,7 +99,7 @@ class _MarketplaceState extends State<Marketplace> {
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 2,
-                              childAspectRatio: 0.56,
+                              childAspectRatio: 0.5,
                               mainAxisSpacing: 12,
                               crossAxisSpacing: 12),
                       itemCount: items.length,
@@ -156,7 +160,27 @@ class _MarketplaceState extends State<Marketplace> {
         chip(Icons.shopping_bag_outlined, 'My orders',
             () => Get.to(() => const MyOrdersScreen())),
         const SizedBox(width: 10),
-        chip(Icons.storefront_outlined, 'Sell on C2F',
+        Expanded(
+          child: Obx(() => Material(
+                color: c.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => Get.to(() => const CartScreen())?.then((_) => EcomApi.refreshCartCount()),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Icon(Icons.shopping_cart_outlined, size: 20, color: c),
+                      const SizedBox(width: 8),
+                      Text(ecomCartCount.value > 0 ? 'Cart (${ecomCartCount.value})' : 'Cart',
+                          style: TextStyle(fontWeight: FontWeight.w600, color: c, fontSize: 13)),
+                    ]),
+                  ),
+                ),
+              )),
+        ),
+        const SizedBox(width: 10),
+        chip(Icons.storefront_outlined, 'Sell',
             () => Get.to(() => const SellerHub(standalone: true))),
       ]),
     );
@@ -351,6 +375,14 @@ class _ProductCardState extends State<_ProductCard> {
                             decoration: TextDecoration.lineThrough)),
                   ],
                 ]),
+                if (a.ratingCount > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Row(children: [
+                      RatingStars(a.ratingAvg, size: 12),
+                      Text(' (${a.ratingCount})', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                    ]),
+                  ),
                 if (a.isShopProduct && canBuy && a.stock <= 5)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
@@ -358,29 +390,41 @@ class _ProductCardState extends State<_ProductCard> {
                         style: const TextStyle(fontSize: 11, color: Colors.orange)),
                   ),
                 const Spacer(),
-                SizedBox(
-                  width: double.infinity,
-                  height: 32,
-                  child: ElevatedButton(
-                    onPressed: !canBuy
-                        ? null
-                        : () => a.isShopProduct
-                            ? Get.to(() => CheckoutScreen(a))
-                            : Get.to(() => AdDetailScreen(a)),
-                    style: ElevatedButton.styleFrom(
+                Row(children: [
+                  if (a.isShopProduct && canBuy)
+                    SizedBox(
+                      width: 36,
+                      height: 32,
+                      child: IconButton(
                         padding: EdgeInsets.zero,
-                        backgroundColor: theme,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8))),
-                    child: Text(
-                        !canBuy
-                            ? 'Unavailable'
-                            : a.isShopProduct
-                                ? 'Buy now'
-                                : 'View',
-                        style: const TextStyle(color: Colors.white, fontSize: 13)),
+                        icon: Icon(Icons.add_shopping_cart, size: 20, color: theme),
+                        onPressed: () async {
+                          if (await EcomApi.cartAdd(a.id ?? 0)) {
+                            AppUtil.showToast(message: 'Added to cart', isSuccess: true);
+                          }
+                        },
+                      ),
+                    ),
+                  Expanded(
+                    child: SizedBox(
+                      height: 32,
+                      child: ElevatedButton(
+                        onPressed: !canBuy
+                            ? null
+                            : () => a.isShopProduct
+                                ? Get.to(() => CheckoutScreen(a))
+                                : Get.to(() => AdDetailScreen(a)),
+                        style: ElevatedButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            backgroundColor: theme,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+                        child: Text(
+                            !canBuy ? 'Unavailable' : a.isShopProduct ? 'Buy now' : 'View',
+                            style: const TextStyle(color: Colors.white, fontSize: 13)),
+                      ),
+                    ),
                   ),
-                ),
+                ]),
               ]),
             ),
           ),

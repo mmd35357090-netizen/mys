@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:foap/helper/imports/common_import.dart';
 import 'package:foap/api_handler/apis/marketplace_api.dart';
 import 'mp_widgets.dart';
+import 'ecom_widgets.dart';
+import 'store_screen.dart';
+import 'package:foap/api_handler/apis/ecom_api.dart';
 
 /// One order, for the buyer or the seller. Shows the actions that are allowed right now.
 class OrderDetailScreen extends StatefulWidget {
@@ -14,6 +17,7 @@ class OrderDetailScreen extends StatefulWidget {
 
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
   Map? o;
+  Map? info; // timeline + review state
   bool loading = true;
 
   @override
@@ -29,6 +33,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       loading = false;
       o = r?['order'] as Map?;
     });
+    final i = await EcomApi.orderInfo(widget.orderId);
+    if (mounted && i != null) setState(() => info = i);
   }
 
   Future<void> run(Future<Map<String, dynamic>?> call) async {
@@ -107,6 +113,74 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     return a;
   }
 
+  Widget timelineCard(Map x, int s, bool isBuyer) {
+    final steps = (info?['steps'] as List?)?.whereType<Map>().toList();
+    if (steps == null) {
+      return mpCard(
+          child: Column(children: [
+        mpRow('Placed', mpDate(x['created_at'])),
+        if (mpInt(x['shipped_at']) > 0) mpRow('Shipped', mpDate(x['shipped_at'])),
+        if (mpInt(x['completed_at']) > 0) mpRow('Completed', mpDate(x['completed_at'])),
+      ]));
+    }
+    return mpCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Order progress', style: TextStyle(fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      for (int i = 0; i < steps.length; i++)
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Column(children: [
+            Icon(mpInt(steps[i]['done']) == 1 ? Icons.check_circle : Icons.radio_button_unchecked,
+                size: 22,
+                color: mpInt(steps[i]['done']) != 1
+                    ? Colors.grey
+                    : (mpInt(steps[i]['key']) >= 6 ? Colors.red : Colors.green)),
+            if (i < steps.length - 1)
+              Container(width: 2, height: 26, color: mpInt(steps[i + 1]['done']) == 1 ? Colors.green : Colors.grey.withValues(alpha: 0.4)),
+          ]),
+          const SizedBox(width: 10),
+          Expanded(
+              child: Padding(
+                  padding: const EdgeInsets.only(top: 1, bottom: 8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${steps[i]['label']}',
+                        style: TextStyle(fontWeight: mpInt(steps[i]['done']) == 1 ? FontWeight.w600 : FontWeight.normal)),
+                    if (steps[i]['at'] != null)
+                      Text(mpDate(steps[i]['at']), style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                    if ('${steps[i]['note'] ?? ''}'.isNotEmpty)
+                      Text('${steps[i]['note']}', style: const TextStyle(color: Colors.red, fontSize: 12)),
+                  ]))),
+        ]),
+      if ((s == 3 || s == 4) && mpInt(x['auto_release_at']) > 0 && isBuyer)
+        Text('Auto-confirm on ${mpDate(x['auto_release_at'])}', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+    ]));
+  }
+
+  Widget reviewCard(Map x, bool isBuyer) {
+    if (info == null) return const SizedBox.shrink();
+    final rv = info!['review'] as Map?;
+    if (rv != null) {
+      return mpCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Your review', style: TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        RatingStars(mpNum(rv['rating']), size: 20),
+        if ('${rv['comment'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${rv['comment']}')),
+      ]));
+    }
+    if (mpInt(info!['can_review']) == 1) {
+      return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: mpButton('Rate this product', () async {
+            if (await showReviewDialog(widget.orderId)) {
+              AppUtil.showToast(message: 'Thank you for your review.', isSuccess: true);
+              load();
+            }
+          }));
+    }
+    return const SizedBox.shrink();
+  }
+
   @override
   Widget build(BuildContext context) {
     return mpPage(
@@ -137,6 +211,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         const SizedBox(height: 10),
         Text('${x['title']}', style: const TextStyle(fontSize: 16)),
         mpRow('Unit price × qty', '${mpMoney(x['unit_price'])} × ${mpInt(x['qty'])}'),
+        if (mpNum(x['discount']) > 0)
+          mpRow('Coupon ${x['coupon_code'] ?? ''}', '-${mpMoney(x['discount'])}'),
         mpRow('Delivery', mpMoney(x['delivery_fee'])),
         mpRow('Total', mpMoney(x['total']), bold: true),
         mpRow('Payment', payText),
@@ -144,7 +220,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           mpRow('Commission', '-${mpMoney(x['commission_amount'])}'),
           mpRow('You receive', mpMoney(x['seller_amount']), bold: true),
         ] else
-          mpRow('Seller', '${x['seller_name'] ?? ''}'),
+          GestureDetector(
+              onTap: () => Get.to(() => StoreScreen(mpInt(x['seller_id']))),
+              child: mpRow('Seller (view store)', '${x['seller_name'] ?? ''}')),
       ])),
       mpCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -160,14 +238,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           Text('Reason: ${x['cancel_reason']}', style: const TextStyle(color: Colors.red)),
         ],
       ])),
-      mpCard(
-          child: Column(children: [
-        mpRow('Placed', mpDate(x['created_at'])),
-        if (mpInt(x['shipped_at']) > 0) mpRow('Shipped', mpDate(x['shipped_at'])),
-        if ((s == 3 || s == 4) && mpInt(x['auto_release_at']) > 0 && isBuyer)
-          mpRow('Auto-confirm on', mpDate(x['auto_release_at'])),
-        if (mpInt(x['completed_at']) > 0) mpRow('Completed', mpDate(x['completed_at'])),
-      ])),
+      timelineCard(x, s, isBuyer),
+      reviewCard(x, isBuyer),
       if (s == 7)
         const Padding(
             padding: EdgeInsets.only(bottom: 12),

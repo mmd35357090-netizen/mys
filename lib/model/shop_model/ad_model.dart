@@ -37,6 +37,9 @@ class AdModel {
   bool allowWallet = true;
   bool allowCod = true;
   bool isShopProduct = false;
+  double ratingAvg = 0;
+  int ratingCount = 0;
+  int sellerId = 0;
 
   late List<XFile> pickedImages = [];
 
@@ -109,7 +112,10 @@ class AdModel {
           double.tryParse('${json["delivery_fee_outside"] ?? 0}') ?? 0
       ..allowWallet = '${json["allow_wallet"] ?? 1}' != '0'
       ..allowCod = '${json["allow_cod"] ?? 1}' != '0'
-      ..isShopProduct = '${json["is_shop_product"] ?? 0}' == '1';
+      ..isShopProduct = '${json["is_shop_product"] ?? 0}' == '1'
+      ..ratingAvg = double.tryParse('${json["rating_avg"] ?? 0}') ?? 0
+      ..ratingCount = int.tryParse('${json["rating_count"] ?? 0}') ?? 0
+      ..sellerId = int.tryParse('${json["seller_id"] ?? 0}') ?? 0;
   }
 
   Map<String, dynamic> toJson() => {
