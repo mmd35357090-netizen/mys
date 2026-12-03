@@ -1,5 +1,7 @@
 import 'package:foap/helper/imports/common_import.dart';
 import 'package:foap/helper/imports/models.dart';
+import 'package:foap/model/shop_model/ad_model.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:foap/screens/marketplace/checkout_screen.dart';
 import 'package:foap/screens/shop_feature/home/ad_detail_screen.dart';
 
