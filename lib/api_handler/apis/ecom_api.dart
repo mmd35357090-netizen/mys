@@ -43,7 +43,7 @@ class EcomApi {
   }
 
   static Future<Map<String, dynamic>?> _post(String url, Map param,
-      {bool loader = true}) async {
+      {bool loader = true, bool toast = true}) async {
     if (loader) Loader.show();
     try {
       final r = await ApiWrapper().postApi(url: url, param: param);
@@ -51,10 +51,10 @@ class EcomApi {
       if (r?.success == true && r!.data is Map) {
         return Map<String, dynamic>.from(r.data);
       }
-      AppUtil.showToast(message: _message(r), isSuccess: false);
+      if (toast) AppUtil.showToast(message: _message(r), isSuccess: false);
     } catch (_) {
       if (loader) Loader.dismiss();
-      AppUtil.showToast(message: 'Network error', isSuccess: false);
+      if (toast) AppUtil.showToast(message: 'Network error', isSuccess: false);
     }
     return null;
   }
@@ -141,4 +141,26 @@ class EcomApi {
     AppUtil.showToast(message: 'Product not found', isSuccess: false);
     return null;
   }
+
+  // ------------------------------------------------------------ quote + seller setup + order actions
+  /// Delivery options, charges and payment methods per seller for an address.
+  static Future<Map<String, dynamic>?> quote(Map param, {bool toast = true}) =>
+      _post('${_b}quote', param, loader: false, toast: toast);
+
+  static Future<Map<String, dynamic>?> sellerSetup() => _get('${_b}setup');
+
+  static Future<Map<String, dynamic>?> setupSave(Map param) =>
+      _post('${_b}setup-save', param);
+
+  static Future<Map<String, dynamic>?> deliverySave(Map param) =>
+      _post('${_b}delivery-save', param);
+
+  static Future<Map<String, dynamic>?> deliveryDelete(int id) =>
+      _post('${_b}delivery-delete', {'id': id});
+
+  /// Seller order step: confirm | pack | ship | out | deliver | cancel
+  static Future<Map<String, dynamic>?> orderAction(int orderId, String action,
+          {Map<String, dynamic>? extra}) =>
+      _post('sellers/order-action',
+          {'order_id': orderId, 'action': action, if (extra != null) ...extra});
 }

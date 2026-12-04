@@ -58,6 +58,23 @@ class _MarketplaceState extends State<Marketplace> {
     return list;
   }
 
+  bool _autoLoading = false;
+
+  /// Loads the next products by itself when the buyer scrolls close to the end.
+  bool _autoLoadMore(ScrollNotification n) {
+    if (_autoLoading || n.metrics.axis != Axis.vertical) return false;
+    if (n.metrics.maxScrollExtent <= 0) return false;
+    if (n.metrics.pixels < n.metrics.maxScrollExtent - 400) return false;
+    if (!shopController.adsDataWrapper.haveMoreData.value) return false;
+    _autoLoading = true;
+    shopController.loadMoreAds(() {
+      _autoLoading = false;
+    });
+    // never stay locked if a request fails
+    Future.delayed(const Duration(seconds: 20), () => _autoLoading = false);
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
@@ -66,7 +83,9 @@ class _MarketplaceState extends State<Marketplace> {
         children: [
           backNavigationBar(title: shopString.tr),
           Expanded(
-            child: SingleChildScrollView(
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _autoLoadMore,
+              child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -124,8 +143,9 @@ class _MarketplaceState extends State<Marketplace> {
                     refreshController.loadComplete();
                   });
                 },
-                enablePullUp: true,
+                enablePullUp: false,
                 enablePullDown: true),
+            ),
           ),
         ],
       ),

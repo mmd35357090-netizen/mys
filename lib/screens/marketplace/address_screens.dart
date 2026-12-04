@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:foap/helper/imports/common_import.dart';
 import 'package:foap/api_handler/apis/ecom_api.dart';
 import 'mp_widgets.dart';
+import 'countries.dart';
+import 'country_picker.dart';
 
 /// Saved delivery addresses. In select mode, tapping an address returns it.
 class AddressListScreen extends StatefulWidget {
@@ -64,8 +66,12 @@ class _AddressListScreenState extends State<AddressListScreen> {
                           const SizedBox(height: 4),
                           Text('${a['name']} · ${a['phone']}\n${a['address']}${'${a['city'] ?? ''}'.isEmpty ? '' : ', ${a['city']}'}'),
                           const SizedBox(height: 4),
-                          Text(a['area'] == 'outside' ? 'Outside seller\'s city' : 'Inside seller\'s city',
-                              style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                          Text(
+                              '${a['country'] ?? ''}'.isEmpty
+                                  ? 'Country missing: tap edit and choose it'
+                                  : '${countryFlag('${a['country']}')} ${countryName('${a['country']}')}',
+                              style: TextStyle(
+                                  color: '${a['country'] ?? ''}'.isEmpty ? Colors.red : Colors.grey, fontSize: 12)),
                         ])),
                         Column(children: [
                           IconButton(onPressed: () => edit(a), icon: const Icon(Icons.edit_outlined, size: 20)),
@@ -98,7 +104,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   late final phone = TextEditingController(text: '${widget.address?['phone'] ?? ''}');
   late final address = TextEditingController(text: '${widget.address?['address'] ?? ''}');
   late final city = TextEditingController(text: '${widget.address?['city'] ?? ''}');
-  late String area = widget.address?['area'] == 'outside' ? 'outside' : 'inside';
+  late String? country = '${widget.address?['country'] ?? ''}'.isEmpty ? null : '${widget.address!['country']}'.toUpperCase();
   late bool isDefault = mpInt(widget.address?['is_default']) == 1;
   bool saving = false;
 
@@ -106,6 +112,14 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
     if (saving) return;
     if (name.text.trim().isEmpty || phone.text.trim().isEmpty || address.text.trim().isEmpty) {
       AppUtil.showToast(message: 'Enter name, phone and address.', isSuccess: false);
+      return;
+    }
+    if (country == null) {
+      AppUtil.showToast(message: 'Choose the country.', isSuccess: false);
+      return;
+    }
+    if (city.text.trim().isEmpty) {
+      AppUtil.showToast(message: 'Enter the city.', isSuccess: false);
       return;
     }
     setState(() => saving = true);
@@ -116,7 +130,8 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
       'phone': phone.text.trim(),
       'address': address.text.trim(),
       'city': city.text.trim(),
-      'area': area,
+      'country': country,
+      'area': 'inside',
       'is_default': isDefault ? 1 : 0,
     });
     if (!mounted) return;
@@ -134,19 +149,17 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
           mpField(phone, 'Phone', type: TextInputType.phone),
           mpField(address, 'Full address', maxLines: 3),
           mpField(city, 'City'),
-          const Text('Delivery area', style: TextStyle(fontWeight: FontWeight.bold)),
-          RadioListTile<String>(
-              contentPadding: EdgeInsets.zero,
-              value: 'inside',
-              groupValue: area,
-              onChanged: (v) => setState(() => area = v!),
-              title: const Text('Inside seller\'s city')),
-          RadioListTile<String>(
-              contentPadding: EdgeInsets.zero,
-              value: 'outside',
-              groupValue: area,
-              onChanged: (v) => setState(() => area = v!),
-              title: const Text('Outside the city')),
+          mpCard(
+              onTap: () async {
+                final c = await pickCountry(selected: country);
+                if (c != null) setState(() => country = c);
+              },
+              child: Row(children: [
+                Text(country == null ? '🌍' : countryFlag(country), style: const TextStyle(fontSize: 22)),
+                const SizedBox(width: 12),
+                Expanded(child: Text(country == null ? 'Choose country' : countryName(country), style: const TextStyle(fontWeight: FontWeight.w600))),
+                const Icon(Icons.chevron_right),
+              ])),
           SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: isDefault,

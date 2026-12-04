@@ -24,6 +24,20 @@ class AdDetailState extends State<AdDetailScreen> {
   final ChatDetailController _chatDetailController = Get.find();
 
   int _current = 0;
+  Map? _quote; // what the seller offers for the buyer's default address
+
+  @override
+  void initState() {
+    super.initState();
+    _loadQuote();
+  }
+
+  Future<void> _loadQuote() async {
+    final a = widget.adModel;
+    if (a.stock < 1 || (a.id ?? 0) == 0) return;
+    final r = await EcomApi.quote({'ad_id': a.id, 'qty': 1}, toast: false);
+    if (mounted && r != null) setState(() => _quote = r);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -342,9 +356,33 @@ class AdDetailState extends State<AdDetailScreen> {
   Widget buyBox() {
     final a = widget.adModel;
     final out = a.stock < 1;
-    String pay = '';
-    if (a.allowWallet) pay += 'Wallet';
-    if (a.allowCod) pay += pay.isEmpty ? 'Cash on delivery' : ' · Cash on delivery';
+    final q = _quote;
+    final groups = (q?['groups'] as List?)?.whereType<Map>().toList() ?? [];
+    final g = groups.isNotEmpty ? groups.first : null;
+    final blocked = q != null && (q['deliverable'] == 0 || q['deliverable'] == false);
+    // payment methods: from the seller's offer when known, otherwise from the product flags
+    final pays = <String>[];
+    if (q != null) {
+      final p = ((q['payments'] as List?) ?? []).map((e) => '$e').toList();
+      if (p.contains('1')) pays.add('Wallet');
+      if (p.contains('2')) pays.add('Cash on delivery');
+    } else {
+      if (a.allowWallet) pays.add('Wallet');
+      if (a.allowCod) pays.add('Cash on delivery');
+    }
+    String delivery;
+    final opts = (g?['delivery'] as List?)?.whereType<Map>().toList() ?? [];
+    if (q != null && g != null && !blocked) {
+      if (opts.isNotEmpty) {
+        final fees = opts.map((o) => double.tryParse('${o['fee']}') ?? 0).toList()..sort();
+        delivery = 'Delivery: ' + opts.map((o) => '${o['name']}').join(' · ') + ' (from \$${fees.first.toStringAsFixed(2)})';
+      } else {
+        delivery = 'Delivery: \$${(double.tryParse('${g['legacy_fee']}') ?? 0).toStringAsFixed(2)}';
+      }
+    } else {
+      delivery = 'Delivery: \$${a.deliveryFeeInside.toStringAsFixed(2)} inside city · \$${a.deliveryFeeOutside.toStringAsFixed(2)} outside';
+    }
+    final disabled = out || blocked;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 25, vertical: 12),
       padding: const EdgeInsets.all(14),
@@ -357,15 +395,22 @@ class AdDetailState extends State<AdDetailScreen> {
                 fontWeight: FontWeight.bold,
                 color: out ? Colors.red : Colors.green)),
         const SizedBox(height: 6),
-        Text('Delivery: \$${a.deliveryFeeInside.toStringAsFixed(2)} inside city · \$${a.deliveryFeeOutside.toStringAsFixed(2)} outside'),
-        const SizedBox(height: 4),
-        Text('Pay with: $pay'),
+        if (blocked)
+          Text('${g?['reason'] ?? 'This product can not be delivered to your address.'}',
+              style: const TextStyle(color: Colors.red))
+        else ...[
+          Text(delivery),
+          if (pays.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text('Pay with: ${pays.join(' · ')}'),
+          ],
+        ],
         const SizedBox(height: 12),
         SizedBox(
           width: double.infinity,
           height: 46,
           child: ElevatedButton(
-            onPressed: out ? null : () => Get.to(() => CheckoutScreen(a)),
+            onPressed: disabled ? null : () => Get.to(() => CheckoutScreen(a)),
             style: ElevatedButton.styleFrom(
                 backgroundColor: AppColorConstants.themeColor,
                 shape: RoundedRectangleBorder(
@@ -379,7 +424,7 @@ class AdDetailState extends State<AdDetailScreen> {
           width: double.infinity,
           height: 46,
           child: OutlinedButton.icon(
-            onPressed: out
+            onPressed: disabled
                 ? null
                 : () async {
                     final ok = await EcomApi.cartAdd(a.id ?? 0);

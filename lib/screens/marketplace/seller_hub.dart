@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:foap/helper/imports/common_import.dart';
 import 'package:foap/api_handler/apis/marketplace_api.dart';
+import 'package:foap/api_handler/apis/ecom_api.dart';
 import 'package:foap/model/shop_model/ad_model.dart';
 import 'package:foap/screens/shop_feature/my_ads/my_ads.dart';
 import 'package:foap/screens/shop_feature/post_ad/choose_category.dart';
@@ -11,6 +12,7 @@ import 'address_screens.dart';
 import 'seller_apply.dart';
 import 'seller_orders.dart';
 import 'seller_plans.dart';
+import 'selling_setup_screen.dart';
 
 /// Opens the "add product" flow only for approved sellers with an active plan and free slots.
 /// Otherwise shows why and sends the user to the seller hub.
@@ -38,6 +40,7 @@ class SellerHub extends StatefulWidget {
 class _SellerHubState extends State<SellerHub> {
   Map<String, dynamic>? data;
   bool loading = true;
+  bool setupDone = true;
 
   @override
   void initState() {
@@ -52,6 +55,11 @@ class _SellerHubState extends State<SellerHub> {
       loading = false;
       data = r;
     });
+    final st = r?['seller'];
+    if (st is Map && mpInt(st['status']) == 10) {
+      final sr = await EcomApi.sellerSetup();
+      if (mounted && sr != null) setState(() => setupDone = mpInt(sr['configured']) == 1);
+    }
   }
 
   Widget _stat(String label, String value, String sub) => Expanded(
@@ -204,6 +212,20 @@ class _SellerHubState extends State<SellerHub> {
             style: TextStyle(color: Colors.grey)));
       }
       if (status == 10) {
+        if (!setupDone)
+          items.add(mpCard(
+              onTap: () async {
+                await Get.to(() => const SellingSetupScreen());
+                load();
+              },
+              child: Row(children: [
+                const Icon(Icons.info_outline, color: Colors.orange),
+                const SizedBox(width: 10),
+                const Expanded(
+                    child: Text('Finish your selling setup: choose payment methods, the countries you deliver to and your delivery methods.',
+                        style: TextStyle(fontSize: 13))),
+                const Icon(Icons.chevron_right),
+              ])));
         items.addAll([
           const SizedBox(height: 4),
           Row(children: [
@@ -224,6 +246,15 @@ class _SellerHubState extends State<SellerHub> {
                   walletBalance: wallet, currentPlanId: mpInt(seller['plan_id'])));
               load();
             }),
+          ]),
+          const SizedBox(height: 10),
+          Row(children: [
+            _tile(Icons.tune_outlined, 'Selling setup', () async {
+              await Get.to(() => const SellingSetupScreen());
+              load();
+            }),
+            const SizedBox(width: 10),
+            const Expanded(child: SizedBox()),
           ]),
         ]);
       }

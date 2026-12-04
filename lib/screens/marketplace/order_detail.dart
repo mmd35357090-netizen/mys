@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:foap/helper/imports/common_import.dart';
 import 'package:foap/api_handler/apis/marketplace_api.dart';
 import 'mp_widgets.dart';
@@ -50,22 +51,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   Future<void> sellerAct(String action) async {
     if (action == 'ship') {
-      final courier = TextEditingController();
-      final track = TextEditingController();
-      final go = await Get.dialog<bool>(AlertDialog(
-        title: const Text('Mark as shipped'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: courier, decoration: const InputDecoration(labelText: 'Courier')),
-          TextField(controller: track, decoration: const InputDecoration(labelText: 'Tracking no.')),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Get.back(result: false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Get.back(result: true), child: const Text('Ship')),
-        ],
-      ));
-      if (go != true) return;
-      return run(MarketplaceApi.sellerOrderAction(widget.orderId, 'ship',
-          courier: courier.text.trim(), trackingNo: track.text.trim()));
+      final r = await Get.dialog<Map<String, dynamic>>(_ShipDialog(courier: '${info?['delivery_name'] ?? ''}'));
+      if (r == null) return;
+      return run(EcomApi.orderAction(widget.orderId, 'ship', extra: r));
+    }
+    if (action == 'pack' || action == 'out') {
+      return run(EcomApi.orderAction(widget.orderId, action));
     }
     if (action == 'cancel') {
       final reason = await mpAskText('Cancel order', 'Reason (the buyer will see it)', required: true);
@@ -91,6 +82,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     }
   }
 
+  bool _stepDone(String label) {
+    final steps = (info?['steps'] as List?)?.whereType<Map>() ?? [];
+    for (final st in steps) {
+      if ('${st['label']}' == label) return mpInt(st['done']) == 1;
+    }
+    return false;
+  }
+
   List<Widget> actions() {
     final s = mpInt(o!['status']);
     final isBuyer = mpInt(o!['is_buyer']) == 1;
@@ -106,7 +105,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       }
     } else {
       if (s == 1) a.add(b('Confirm order', () => sellerAct('confirm')));
-      if (s == 2) a.add(b('Mark as shipped', () => sellerAct('ship')));
+      if (s == 2 && !_stepDone('Packed')) a.add(b('Mark as packed', () => sellerAct('pack'), out: true));
+      if (s == 2) a.add(b('Hand over to courier / Mark as shipped', () => sellerAct('ship')));
+      if (s == 3 && !_stepDone('Out for delivery')) a.add(b('Out for delivery', () => sellerAct('out'), out: true));
       if (s == 3) a.add(b('Mark as delivered', () => sellerAct('deliver'), out: true));
       if (s == 1 || s == 2) a.add(b('Cancel order', () => sellerAct('cancel'), c: Colors.red, out: true));
     }
@@ -229,10 +230,23 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         const Text('Deliver to', style: TextStyle(fontWeight: FontWeight.bold)),
         const SizedBox(height: 6),
         Text('${x['ship_name']}\n${x['ship_phone']}\n${x['ship_address']}'),
+        if ('${info?['delivery_name'] ?? ''}'.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text('Delivery: ${info!['delivery_name']}${'${info!['delivery_eta'] ?? ''}'.isEmpty ? '' : ' · ${info!['delivery_eta']}'}'),
+        ],
         if ('${x['courier'] ?? ''}${x['tracking_no'] ?? ''}'.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text('Courier: ${x['courier'] ?? ''}  ${x['tracking_no'] ?? ''}'),
         ],
+        if (mpInt(info?['eta_at']) > 0)
+          Text('Expected by ${mpDate(info!['eta_at']).split(' ').first}', style: const TextStyle(color: Colors.grey)),
+        if ('${info?['tracking_url'] ?? ''}'.isNotEmpty)
+          Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: mpButton('Track shipment', () async {
+                final u = Uri.tryParse('${info!['tracking_url']}');
+                if (u != null) await launchUrl(u, mode: LaunchMode.externalApplication);
+              }, outlined: true)),
         if ('${x['cancel_reason'] ?? ''}'.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text('Reason: ${x['cancel_reason']}', style: const TextStyle(color: Colors.red)),
@@ -248,5 +262,65 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       ...actions(),
       const SizedBox(height: 30),
     ]);
+  }
+}
+
+/// Courier details when the seller hands the order over.
+class _ShipDialog extends StatefulWidget {
+  final String courier;
+  const _ShipDialog({required this.courier});
+
+  @override
+  State<_ShipDialog> createState() => _ShipDialogState();
+}
+
+class _ShipDialogState extends State<_ShipDialog> {
+  late final courier = TextEditingController(text: widget.courier);
+  final track = TextEditingController();
+  final url = TextEditingController();
+  String? eta;
+
+  String _two(int n) => n.toString().padLeft(2, '0');
+
+  Future<void> pickDate() async {
+    final now = DateTime.now();
+    final d = await showDatePicker(
+        context: context,
+        initialDate: now.add(const Duration(days: 3)),
+        firstDate: now,
+        lastDate: now.add(const Duration(days: 120)));
+    if (d != null) setState(() => eta = '${d.year}-${_two(d.month)}-${_two(d.day)}');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Mark as shipped'),
+      content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: courier, decoration: const InputDecoration(labelText: 'Courier / delivery name')),
+        TextField(controller: track, decoration: const InputDecoration(labelText: 'Tracking no. (optional)')),
+        TextField(
+            controller: url,
+            keyboardType: TextInputType.url,
+            decoration: const InputDecoration(labelText: 'Tracking link (optional)', hintText: 'https://')),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: Text(eta == null ? 'Expected delivery date (optional)' : 'Expected by $eta')),
+          TextButton(onPressed: pickDate, child: const Text('Pick')),
+        ]),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Get.back(), child: const Text('Cancel')),
+        TextButton(
+            onPressed: () => Get.back(result: <String, dynamic>{
+                  'courier': courier.text.trim(),
+                  'tracking_no': track.text.trim(),
+                  'tracking_url': url.text.trim(),
+                  'eta': eta ?? '',
+                }),
+            child: const Text('Ship')),
+      ],
+    );
   }
 }

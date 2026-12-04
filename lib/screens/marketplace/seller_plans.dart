@@ -88,6 +88,9 @@ class _SellerPlansScreenState extends State<SellerPlansScreen> {
                         const SizedBox(height: 8),
                         mpRow('Products you can list', '${mpInt(p['product_limit'])}'),
                         mpRow('Commission per sale', '${mpNum(p['commission_percent'])}%'),
+                        if (p['allow_wallet'] != null) mpRow('Wallet payments', mpInt(p['allow_wallet']) == 1 ? 'Included' : 'Not included'),
+                        if (p['allow_cod'] != null) mpRow('Cash on delivery', mpInt(p['allow_cod']) == 1 ? 'Included' : 'Not included'),
+                        if (p['allow_international'] != null) mpRow('Sell to other countries', mpInt(p['allow_international']) == 1 ? 'Included' : 'Not included'),
                         const SizedBox(height: 10),
                         mpButton(
                             mpInt(p['id']) == widget.currentPlanId

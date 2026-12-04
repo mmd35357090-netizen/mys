@@ -7,6 +7,7 @@ import 'ecom_widgets.dart';
 import 'order_detail.dart';
 import 'my_orders.dart';
 import 'address_screens.dart';
+import 'countries.dart';
 
 class CheckoutLine {
   final int adId;
@@ -58,12 +59,43 @@ class _CartCheckoutScreenState extends State<CartCheckoutScreen> {
   double wallet = 0;
   bool placing = false;
 
-  bool get canWallet => widget.lines.every((l) => l.allowWallet);
-  bool get canCod => widget.lines.every((l) => l.allowCod);
-  String get area => address?['area'] == 'outside' ? 'outside' : 'inside';
+  Map? quote; // what each seller offers for the chosen address
+  bool quoting = false;
+  final Map<int, int> deliveryPick = {}; // seller id -> delivery method id
+
+  List<Map> get groups => (quote?['groups'] as List?)?.whereType<Map>().toList() ?? [];
+  List<int> get _payments => ((quote?['payments'] as List?) ?? []).map((e) => mpInt(e)).toList();
+  bool get canWallet => quote == null ? widget.lines.every((l) => l.allowWallet) : _payments.contains(1);
+  bool get canCod => quote == null ? widget.lines.every((l) => l.allowCod) : _payments.contains(2);
+  bool get blocked => quote != null && (quote!['deliverable'] == 0 || quote!['deliverable'] == false);
+  bool _bad(Map g) => g['deliverable'] == false || g['deliverable'] == 0;
+  String? get blockReason {
+    for (final g in groups) {
+      if (_bad(g)) {
+        return '${g['reason'] ?? 'This order can not be delivered to your address.'}';
+      }
+    }
+    return null;
+  }
+
   double get subtotal => widget.lines.fold(0.0, (a, l) => a + l.price * l.qty);
-  double get delivery =>
-      widget.lines.fold(0.0, (a, l) => a + (area == 'outside' ? l.feeOutside : l.feeInside));
+  double get delivery {
+    if (quote == null) {
+      return widget.lines.fold(0.0, (a, l) => a + l.feeInside);
+    }
+    double t = 0;
+    for (final g in groups) {
+      final opts = (g['delivery'] as List?)?.whereType<Map>().toList() ?? [];
+      if (opts.isEmpty) {
+        t += mpNum(g['legacy_fee']);
+      } else {
+        final pick = deliveryPick[mpInt(g['seller_id'])];
+        final m = opts.firstWhere((o) => mpInt(o['id']) == pick, orElse: () => opts.first);
+        t += mpNum(m['fee']);
+      }
+    }
+    return t;
+  }
   double get total => (subtotal - discount + delivery).clamp(0, double.infinity).toDouble();
 
   @override
@@ -86,6 +118,33 @@ class _CartCheckoutScreenState extends State<CartCheckoutScreen> {
         address = l.cast<Map?>().firstWhere((a) => mpInt(a?['id']) == pick, orElse: () => null);
       }
       address ??= l.cast<Map?>().firstWhere((a) => mpInt(a?['is_default']) == 1, orElse: () => l.isNotEmpty ? l.first : null);
+    });
+    loadQuote();
+  }
+
+  Future<void> loadQuote() async {
+    if (address == null) {
+      if (mounted) setState(() => quote = null);
+      return;
+    }
+    if (mounted) setState(() => quoting = true);
+    final r = await EcomApi.quote({'address_id': mpInt(address!['id']), ..._single});
+    if (!mounted) return;
+    setState(() {
+      quoting = false;
+      quote = r;
+      for (final g in groups) {
+        final sid = mpInt(g['seller_id']);
+        final opts = (g['delivery'] as List?)?.whereType<Map>().toList() ?? [];
+        if (opts.isEmpty) {
+          deliveryPick.remove(sid);
+        } else if (!opts.any((o) => mpInt(o['id']) == deliveryPick[sid])) {
+          deliveryPick[sid] = mpInt(opts.first['id']);
+        }
+      }
+      if ((method == 1 && !canWallet) || (method == 2 && !canCod) || method == 0) {
+        method = canWallet ? 1 : (canCod ? 2 : 0);
+      }
     });
   }
 
@@ -124,6 +183,13 @@ class _CartCheckoutScreenState extends State<CartCheckoutScreen> {
       AppUtil.showToast(message: 'Add a delivery address first.', isSuccess: false);
       return;
     }
+    if (quote == null) {
+      await loadQuote();
+    }
+    if (blocked) {
+      AppUtil.showToast(message: blockReason ?? 'This order can not be delivered to your address.', isSuccess: false);
+      return;
+    }
     if (method == 1 && wallet + 0.005 < total) {
       AppUtil.showToast(message: 'Not enough wallet balance (${mpMoney(wallet)}). You need ${mpMoney(total)}.', isSuccess: false);
       return;
@@ -136,6 +202,7 @@ class _CartCheckoutScreenState extends State<CartCheckoutScreen> {
     final r = await EcomApi.checkout({
       'payment_method': method,
       'address_id': mpInt(address!['id']),
+      'delivery': {for (final e in deliveryPick.entries) '${e.key}': e.value},
       if (couponCode != null) 'coupon_code': couponCode,
       ..._single,
     });
@@ -149,6 +216,33 @@ class _CartCheckoutScreenState extends State<CartCheckoutScreen> {
     } else {
       Get.off(() => OrderDetailScreen(mpInt(r['order_id'])));
     }
+  }
+
+  /// Delivery choices of one seller for the chosen address.
+  Widget _deliveryCard(Map g) {
+    final sid = mpInt(g['seller_id']);
+    final opts = (g['delivery'] as List?)?.whereType<Map>().toList() ?? [];
+    final bad = _bad(g);
+    return mpCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Delivery · ${g['seller_name'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold)),
+      const SizedBox(height: 4),
+      if (bad)
+        Text('${g['reason'] ?? 'Not available for your address.'}', style: const TextStyle(color: Colors.red))
+      else if (opts.isEmpty)
+        Text('Delivery charge ${mpMoney(g['legacy_fee'])}')
+      else
+        for (final o in opts)
+          RadioListTile<int>(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              value: mpInt(o['id']),
+              groupValue: deliveryPick[sid],
+              onChanged: (v) => setState(() => deliveryPick[sid] = v!),
+              title: Text('${o['name']}'),
+              subtitle: '${o['eta'] ?? ''}'.isEmpty ? null : Text('${o['eta']}'),
+              secondary: Text(mpMoney(o['fee']), style: const TextStyle(fontWeight: FontWeight.w600))),
+    ]));
   }
 
   @override
@@ -200,11 +294,18 @@ class _CartCheckoutScreenState extends State<CartCheckoutScreen> {
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text('${address!['name']} · ${address!['phone']}', style: const TextStyle(fontWeight: FontWeight.w600)),
                             Text('${address!['address']}${'${address!['city'] ?? ''}'.isEmpty ? '' : ', ${address!['city']}'}'),
-                            Text(area == 'outside' ? 'Outside seller\'s city' : 'Inside seller\'s city',
-                                style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                            Text(
+                                '${address!['country'] ?? ''}'.isEmpty
+                                    ? 'Country missing: tap to edit this address'
+                                    : '${countryFlag('${address!['country']}')} ${countryName('${address!['country']}')}',
+                                style: TextStyle(
+                                    color: '${address!['country'] ?? ''}'.isEmpty ? Colors.red : Colors.grey, fontSize: 12)),
                           ])),
                           Text('Change', style: TextStyle(color: AppColorConstants.themeColor)),
                         ])),
+          if (quoting)
+            const Padding(padding: EdgeInsets.only(bottom: 10), child: LinearProgressIndicator()),
+          for (final g in groups) _deliveryCard(g),
           const SizedBox(height: 4),
           const Text('Coupon', style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 6),
@@ -247,7 +348,7 @@ class _CartCheckoutScreenState extends State<CartCheckoutScreen> {
           if (!canWallet && !canCod)
             const Padding(
                 padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('These products have no common payment method. Order them separately.', style: TextStyle(color: Colors.red))),
+                child: Text('No payment method is available for this order. Try ordering the products separately.', style: TextStyle(color: Colors.red))),
           const SizedBox(height: 8),
           mpCard(
               child: Column(children: [
@@ -256,7 +357,7 @@ class _CartCheckoutScreenState extends State<CartCheckoutScreen> {
             mpRow('Delivery', mpMoney(delivery)),
             mpRow('Total', mpMoney(total), bold: true),
           ])),
-          mpButton(placing ? 'Placing…' : 'Place order', (method == 0 || placing) ? null : place),
+          mpButton(placing ? 'Placing…' : 'Place order', (method == 0 || placing || blocked) ? null : place),
           const SizedBox(height: 30),
         ]));
   }
