@@ -35,7 +35,7 @@ class _CartScreenState extends State<CartScreen> {
   List<Map> get items => ((data?['items'] as List?) ?? []).whereType<Map>().toList();
 
   Future<void> setQty(Map it, int q) async {
-    await EcomApi.cartUpdate(mpInt(it['ad_id']), q);
+    await EcomApi.cartUpdate(mpInt(it['ad_id']), q, variantId: mpInt(it['variant_id']));
     load();
   }
 
@@ -45,7 +45,8 @@ class _CartScreenState extends State<CartScreen> {
       if (mpInt(it['available']) != 1) continue;
       lines.add(CheckoutLine(
         adId: mpInt(it['ad_id']),
-        title: '${it['title']}',
+        variantId: mpInt(it['variant_id']),
+        title: '${it['title']}' + ('${it['variant_label'] ?? ''}'.isEmpty ? '' : ' (' + '${it['variant_label']}' + ')'),
         imageUrl: it['image_url'] as String?,
         price: mpNum(it['price']),
         qty: mpInt(it['qty']),
@@ -108,6 +109,8 @@ class _CartScreenState extends State<CartScreen> {
         Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${it['title']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+          if ('${it['variant_label'] ?? ''}'.isNotEmpty)
+            Text('${it['variant_label']}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500)),
           if ('${it['seller_name'] ?? ''}'.isNotEmpty)
             Text('by ${it['seller_name']}', style: const TextStyle(color: Colors.grey, fontSize: 12)),
           const SizedBox(height: 4),
@@ -130,7 +133,7 @@ class _CartScreenState extends State<CartScreen> {
         ])),
         IconButton(
             onPressed: () async {
-              await EcomApi.cartRemove(mpInt(it['ad_id']));
+              await EcomApi.cartRemove(mpInt(it['ad_id']), variantId: mpInt(it['variant_id']));
               load();
             },
             icon: const Icon(Icons.close, size: 20)),

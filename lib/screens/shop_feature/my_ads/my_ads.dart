@@ -8,6 +8,9 @@ import '../components/ad_card.dart';
 import '../home/ad_detail_screen.dart';
 import '../post_ad/choose_category.dart';
 import '../../marketplace/seller_hub.dart';
+import '../../marketplace/variants_screen.dart';
+import '../../marketplace/mp_widgets.dart';
+import '../../../api_handler/apis/ecom_api.dart';
 import '../post_ad/enter_ad_detail.dart';
 
 class MyAds extends StatefulWidget {
@@ -114,6 +117,14 @@ class _MyAdsState extends State<MyAds> {
                       Get.back();
                     },
                   ),
+                  if (ad.isShopProduct)
+                    CupertinoActionSheetAction(
+                      child: const Text('Manage variants (colour, size)'),
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        Get.to(() => VariantsScreen(adId: ad.id ?? 0, title: '${ad.title ?? ''}'));
+                      },
+                    ),
                   CupertinoActionSheetAction(
                     child: BodyLargeText(editString.tr),
                     onPressed: () {
@@ -138,6 +149,22 @@ class _MyAdsState extends State<MyAds> {
               )
             : CupertinoActionSheet(
                 actions: <CupertinoActionSheetAction>[
+                  if (ad.isShopProduct)
+                    CupertinoActionSheetAction(
+                      child: const Text('Manage variants (colour, size)'),
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        Get.to(() => VariantsScreen(adId: ad.id ?? 0, title: '${ad.title ?? ''}'));
+                      },
+                    ),
+                  if (ad.isShopProduct && (ad.status == 4 || ad.status == 3))
+                    CupertinoActionSheetAction(
+                      child: const Text('Relist (restock)'),
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        relistAd(ad);
+                      },
+                    ),
                   CupertinoActionSheetAction(
                     child: BodyLargeText(editString.tr),
                     onPressed: () {
@@ -160,6 +187,17 @@ class _MyAdsState extends State<MyAds> {
                   )
                 ],
               ));
+  }
+
+  Future<void> relistAd(AdModel ad) async {
+    final t = await mpAskText('Relist "${ad.title ?? ''}"', 'Stock you have now (a number). Leave as is if the product has variants.', required: true);
+    if (t == null) return;
+    final n = int.tryParse(t.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    final r = await EcomApi.relist(ad.id ?? 0, n);
+    if (r != null) {
+      AppUtil.showToast(message: '${r['message'] ?? 'Done'}', isSuccess: true);
+      loadData();
+    }
   }
 
   updateAdStatus(int status, AdModel ad) {

@@ -6,19 +6,23 @@ import 'cart_checkout_screen.dart';
 /// (saved addresses, coupon, wallet or cash on delivery).
 class CheckoutScreen extends StatelessWidget {
   final AdModel ad;
-  const CheckoutScreen(this.ad, {super.key});
+  final Map? variant; // the option the buyer chose, when the product has variants
+  const CheckoutScreen(this.ad, {super.key, this.variant});
 
   @override
   Widget build(BuildContext context) {
-    final int maxQty = ad.stock < 10 ? (ad.stock < 1 ? 1 : ad.stock) : 10;
+    final v = variant;
+    final int stock = v != null ? (int.tryParse('${v['stock']}') ?? 0) : ad.stock;
+    final int maxQty = stock < 10 ? (stock < 1 ? 1 : stock) : 10;
     return CartCheckoutScreen(
       fromCart: false,
       lines: [
         CheckoutLine(
           adId: ad.id ?? 0,
-          title: '${ad.title ?? ''}',
-          imageUrl: ad.images.isNotEmpty ? ad.images.first : null,
-          price: double.tryParse('${ad.price ?? 0}') ?? 0,
+          variantId: v != null ? (int.tryParse('${v['id']}') ?? 0) : 0,
+          title: '${ad.title ?? ''}' + (v != null ? ' (' + '${v['label']}' + ')' : ''),
+          imageUrl: (v != null && '${v['image_url'] ?? ''}'.isNotEmpty) ? '${v['image_url']}' : (ad.images.isNotEmpty ? ad.images.first : null),
+          price: v != null ? (double.tryParse('${v['price']}') ?? 0) : (double.tryParse('${ad.price ?? 0}') ?? 0),
           qty: 1,
           maxQty: maxQty,
           feeInside: ad.deliveryFeeInside,

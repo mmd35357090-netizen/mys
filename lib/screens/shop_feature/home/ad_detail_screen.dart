@@ -6,6 +6,7 @@ import '../../../model/shop_model/ad_model.dart';
 import 'enlarge_imageview.dart';
 import '../../marketplace/checkout_screen.dart';
 import '../../marketplace/ecom_widgets.dart';
+import '../../marketplace/mp_widgets.dart';
 import '../../marketplace/store_screen.dart';
 import '../../marketplace/cart_screen.dart';
 import '../../../api_handler/apis/ecom_api.dart';
@@ -26,17 +27,93 @@ class AdDetailState extends State<AdDetailScreen> {
   int _current = 0;
   Map? _quote; // what the seller offers for the buyer's default address
 
+  List<Map> _vOptions = []; // [{name, values[]}]
+  List<Map> _variants = []; // [{id, label, options{}, price, stock, image_url}]
+  final Map<String, String> _picked = {};
+
   @override
   void initState() {
     super.initState();
-    _loadQuote();
+    _loadVariants().then((_) => _loadQuote());
+  }
+
+  bool get _hasVariants => _variants.isNotEmpty;
+
+  /// The variant matching every chosen option, or null while something is not chosen.
+  Map? get _selVariant {
+    if (!_hasVariants || _picked.length < _vOptions.length) return null;
+    for (final v in _variants) {
+      final o = v['options'];
+      if (o is! Map) continue;
+      bool ok = true;
+      for (final e in _picked.entries) {
+        if ('${o[e.key]}' != e.value) ok = false;
+      }
+      if (ok) return v;
+    }
+    return null;
+  }
+
+  Future<void> _loadVariants() async {
+    final a = widget.adModel;
+    if (!a.isShopProduct || (a.id ?? 0) == 0 || _notLive(a)) return;
+    final r = await EcomApi.variants(a.id ?? 0);
+    if (!mounted || r == null) return;
+    setState(() {
+      _vOptions = (r['options'] as List? ?? []).whereType<Map>().toList();
+      _variants = (r['variants'] as List? ?? []).whereType<Map>().toList();
+    });
   }
 
   Future<void> _loadQuote() async {
     final a = widget.adModel;
     if (a.stock < 1 || (a.id ?? 0) == 0 || _notLive(a)) return;
-    final r = await EcomApi.quote({'ad_id': a.id, 'qty': 1}, toast: false);
+    final sv = _selVariant;
+    if (_hasVariants && sv == null) return;
+    final r = await EcomApi.quote({'ad_id': a.id, 'qty': 1, 'variant_id': sv != null ? mpInt(sv['id']) : 0}, toast: false);
     if (mounted && r != null) setState(() => _quote = r);
+  }
+
+  List<Widget> _variantPicker() {
+    final sv = _selVariant;
+    return [
+      for (final o in _vOptions) ...[
+        Text('${o['name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, runSpacing: 6, children: [
+          for (final v in (o['values'] as List? ?? []))
+            ChoiceChip(
+                label: Text('$v'),
+                selected: _picked['${o['name']}'] == '$v',
+                onSelected: (_) {
+                  setState(() {
+                    _picked['${o['name']}'] = '$v';
+                    _quote = null;
+                  });
+                  _loadQuote();
+                }),
+        ]),
+        const SizedBox(height: 10),
+      ],
+      if (sv != null)
+        Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(children: [
+              if ('${sv['image_url'] ?? ''}'.isNotEmpty)
+                Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.network('${sv['image_url']}', width: 52, height: 52, fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const SizedBox(width: 52, height: 52)))),
+              Text('\$${mpNum(sv['price']).toStringAsFixed(2)}',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColorConstants.themeColor)),
+            ]))
+      else
+        const Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: Text('Choose your options to continue.', style: TextStyle(color: Colors.grey))),
+    ];
   }
 
   @override
@@ -381,7 +458,9 @@ class AdDetailState extends State<AdDetailScreen> {
   Widget buyBox() {
     final a = widget.adModel;
     if (_notLive(a)) return _reviewBanner(a);
-    final out = a.stock < 1;
+    final sv = _selVariant;
+    final hv = _hasVariants;
+    final out = hv ? (sv != null ? mpInt(sv['stock']) < 1 : a.stock < 1) : a.stock < 1;
     final q = _quote;
     final groups = (q?['groups'] as List?)?.whereType<Map>().toList() ?? [];
     final g = groups.isNotEmpty ? groups.first : null;
@@ -408,7 +487,7 @@ class AdDetailState extends State<AdDetailScreen> {
     } else {
       delivery = 'Delivery: \$${a.deliveryFeeInside.toStringAsFixed(2)} inside city · \$${a.deliveryFeeOutside.toStringAsFixed(2)} outside';
     }
-    final disabled = out || blocked;
+    final disabled = out || blocked || (hv && sv == null);
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 25, vertical: 12),
       padding: const EdgeInsets.all(14),
@@ -416,7 +495,8 @@ class AdDetailState extends State<AdDetailScreen> {
           color: Colors.grey.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(10)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(out ? 'Out of stock' : 'In stock: ${a.stock}',
+        if (hv) ..._variantPicker(),
+        Text(out ? 'Out of stock' : 'In stock: ${sv != null ? mpInt(sv['stock']) : a.stock}',
             style: TextStyle(
                 fontWeight: FontWeight.bold,
                 color: out ? Colors.red : Colors.green)),
@@ -436,7 +516,7 @@ class AdDetailState extends State<AdDetailScreen> {
           width: double.infinity,
           height: 46,
           child: ElevatedButton(
-            onPressed: disabled ? null : () => Get.to(() => CheckoutScreen(a)),
+            onPressed: disabled ? null : () => Get.to(() => CheckoutScreen(a, variant: sv)),
             style: ElevatedButton.styleFrom(
                 backgroundColor: AppColorConstants.themeColor,
                 shape: RoundedRectangleBorder(
@@ -453,7 +533,7 @@ class AdDetailState extends State<AdDetailScreen> {
             onPressed: disabled
                 ? null
                 : () async {
-                    final ok = await EcomApi.cartAdd(a.id ?? 0);
+                    final ok = await EcomApi.cartAdd(a.id ?? 0, variantId: sv != null ? mpInt(sv['id']) : 0);
                     if (ok) {
                       AppUtil.showToast(message: 'Added to cart', isSuccess: true);
                       Get.to(() => const CartScreen());

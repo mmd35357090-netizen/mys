@@ -76,20 +76,20 @@ class EcomApi {
     return r;
   }
 
-  static Future<bool> cartAdd(int adId, {int qty = 1}) async {
-    final r = await _post('${_b}cart-add', {'ad_id': adId, 'qty': qty});
+  static Future<bool> cartAdd(int adId, {int qty = 1, int variantId = 0}) async {
+    final r = await _post('${_b}cart-add', {'ad_id': adId, 'qty': qty, 'variant_id': variantId});
     _count(r);
     return r != null;
   }
 
-  static Future<bool> cartUpdate(int adId, int qty) async {
-    final r = await _post('${_b}cart-update', {'ad_id': adId, 'qty': qty}, loader: false);
+  static Future<bool> cartUpdate(int adId, int qty, {int variantId = 0}) async {
+    final r = await _post('${_b}cart-update', {'ad_id': adId, 'qty': qty, 'variant_id': variantId}, loader: false);
     _count(r);
     return r != null;
   }
 
-  static Future<bool> cartRemove(int adId) async {
-    final r = await _post('${_b}cart-remove', {'ad_id': adId}, loader: false);
+  static Future<bool> cartRemove(int adId, {int variantId = 0}) async {
+    final r = await _post('${_b}cart-remove', {'ad_id': adId, 'variant_id': variantId}, loader: false);
     _count(r);
     return r != null;
   }
@@ -130,6 +130,17 @@ class EcomApi {
 
   static Future<Map<String, dynamic>?> orderInfo(int orderId) =>
       _get('${_b}order-info?id=$orderId', toastOnError: false);
+
+  /// Puts a sold or expired product back on sale (stock is ignored when the product has variants).
+  static Future<Map<String, dynamic>?> relist(int adId, int stock) =>
+      _post('${_b}relist', {'ad_id': adId, 'stock': stock});
+
+  // ------------------------------------------------------------ variants
+  static Future<Map<String, dynamic>?> variants(int adId, {bool toast = false}) =>
+      _get('${_b}variants?ad_id=$adId', toastOnError: toast);
+
+  static Future<Map<String, dynamic>?> variantsSave(Map param) =>
+      _post('${_b}variants-save', param);
 
   // ------------------------------------------------------------ verification + profile
   static Future<Map<String, dynamic>?> verifyInfo() => _get('${_b}verify-info');

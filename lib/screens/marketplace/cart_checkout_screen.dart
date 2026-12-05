@@ -11,6 +11,7 @@ import 'countries.dart';
 
 class CheckoutLine {
   final int adId;
+  final int variantId;
   final String title;
   final String? imageUrl;
   final double price;
@@ -24,6 +25,7 @@ class CheckoutLine {
 
   CheckoutLine({
     required this.adId,
+    this.variantId = 0,
     required this.title,
     required this.imageUrl,
     required this.price,
@@ -158,7 +160,7 @@ class _CartCheckoutScreenState extends State<CartCheckoutScreen> {
     await loadAddresses(pick: a is Map ? mpInt(a['id']) : null);
   }
 
-  Map get _single => widget.fromCart ? {} : {'ad_id': widget.lines.first.adId, 'qty': widget.lines.first.qty};
+  Map get _single => widget.fromCart ? {} : {'ad_id': widget.lines.first.adId, 'variant_id': widget.lines.first.variantId, 'qty': widget.lines.first.qty};
 
   void resetCoupon() {
     couponCode = null;

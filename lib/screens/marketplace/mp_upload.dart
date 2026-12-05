@@ -11,7 +11,7 @@ class MpUploaded {
 }
 
 /// Asks camera / gallery, uploads the photo as a verification file and returns its name + url.
-Future<MpUploaded?> mpPickAndUpload() async {
+Future<MpUploaded?> mpPickAndUpload({UploadMediaType type = UploadMediaType.verification}) async {
   final src = await Get.bottomSheet<ImageSource>(Container(
       color: AppColorConstants.backgroundColor,
       child: SafeArea(
@@ -30,7 +30,7 @@ Future<MpUploaded?> mpPickAndUpload() async {
   if (x == null) return null;
   MpUploaded? out;
   await MiscApi.uploadFile(x.path,
-      type: UploadMediaType.verification,
+      type: type,
       mediaType: GalleryMediaType.photo, resultCallback: (file, url) {
     out = MpUploaded(file, url);
   });
