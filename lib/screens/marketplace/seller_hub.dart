@@ -13,6 +13,8 @@ import 'seller_apply.dart';
 import 'seller_orders.dart';
 import 'seller_plans.dart';
 import 'selling_setup_screen.dart';
+import 'seller_profile_screen.dart';
+import 'verification_screen.dart';
 
 /// Opens the "add product" flow only for approved sellers with an active plan and free slots.
 /// Otherwise shows why and sends the user to the seller hub.
@@ -253,6 +255,16 @@ class _SellerHubState extends State<SellerHub> {
               await Get.to(() => const SellingSetupScreen());
               load();
             }),
+            const SizedBox(width: 10),
+            _tile(Icons.manage_accounts_outlined, 'Edit seller profile', () async {
+              await Get.to(() => const SellerProfileScreen());
+              load();
+            }),
+          ]),
+          const SizedBox(height: 10),
+          Row(children: [
+            _tile(Icons.public, 'International verification',
+                () => Get.to(() => const VerificationScreen())),
             const SizedBox(width: 10),
             const Expanded(child: SizedBox()),
           ]),

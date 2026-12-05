@@ -34,7 +34,7 @@ class AdDetailState extends State<AdDetailScreen> {
 
   Future<void> _loadQuote() async {
     final a = widget.adModel;
-    if (a.stock < 1 || (a.id ?? 0) == 0) return;
+    if (a.stock < 1 || (a.id ?? 0) == 0 || _notLive(a)) return;
     final r = await EcomApi.quote({'ad_id': a.id, 'qty': 1}, toast: false);
     if (mounted && r != null) setState(() => _quote = r);
   }
@@ -353,8 +353,34 @@ class AdDetailState extends State<AdDetailScreen> {
     ]);
   }
 
+  /// Shop product that the admin has not approved (yet).
+  bool _notLive(AdModel a) => a.isShopProduct && a.status != null && a.status != 10;
+
+  Widget _reviewBanner(AdModel a) {
+    final rejected = a.status == 2;
+    final c = rejected ? Colors.red : Colors.orange;
+    final note = (a.reviewNote ?? '').trim();
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 25, vertical: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+          color: c.withValues(alpha: 0.12),
+          border: Border.all(color: c),
+          borderRadius: BorderRadius.circular(10)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(rejected ? 'Not approved' : 'Under review',
+            style: TextStyle(fontWeight: FontWeight.bold, color: c)),
+        const SizedBox(height: 4),
+        Text(rejected
+            ? (note.isNotEmpty ? note : 'Please edit the product and submit it again.')
+            : 'This product is waiting for admin approval. It will appear in the marketplace once approved.'),
+      ]),
+    );
+  }
+
   Widget buyBox() {
     final a = widget.adModel;
+    if (_notLive(a)) return _reviewBanner(a);
     final out = a.stock < 1;
     final q = _quote;
     final groups = (q?['groups'] as List?)?.whereType<Map>().toList() ?? [];

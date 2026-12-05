@@ -5,6 +5,7 @@ class AdModel {
   Location? locations;
   int? id;
   String? statusText;
+  String? reviewNote;
   int? isFavorite;
   List<String> images = [];
   int? subCategoryId;
@@ -49,6 +50,7 @@ class AdModel {
     this.id,
     this.locations,
     this.statusText,
+    this.reviewNote,
     this.isFavorite,
     required this.images,
     this.subCategoryId,
@@ -80,6 +82,7 @@ class AdModel {
           : Location?.fromJson(json["locations"]),
       id: json["id"],
       statusText: json["status_text"],
+      reviewNote: json["review_note"]?.toString(),
       isFavorite: json["is_favorite"] ?? 1,
       images: json["images"] == null
           ? []

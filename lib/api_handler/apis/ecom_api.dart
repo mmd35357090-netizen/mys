@@ -131,6 +131,17 @@ class EcomApi {
   static Future<Map<String, dynamic>?> orderInfo(int orderId) =>
       _get('${_b}order-info?id=$orderId', toastOnError: false);
 
+  // ------------------------------------------------------------ verification + profile
+  static Future<Map<String, dynamic>?> verifyInfo() => _get('${_b}verify-info');
+
+  static Future<Map<String, dynamic>?> verifySubmit(Map param) =>
+      _post('${_b}verify-submit', param);
+
+  static Future<Map<String, dynamic>?> sellerProfile() => _get('${_b}profile');
+
+  static Future<Map<String, dynamic>?> profileSave(Map param) =>
+      _post('${_b}profile-save', param);
+
   /// Loads one product (for opening it from a store page).
   static Future<AdModel?> fetchAd(int id) async {
     final r = await _get('ads/$id');

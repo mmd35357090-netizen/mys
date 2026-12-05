@@ -3,6 +3,7 @@ import '../../../controllers/home/home_controller.dart';
 import '../../../helper/enum.dart';
 import '../../../helper/enum_linking.dart';
 import '../../../helper/imports/common_import.dart';
+import '../../../api_handler/apis/ecom_api.dart';
 
 class ProductCreatedSuccess extends StatefulWidget {
   final int productId;
@@ -16,6 +17,20 @@ class ProductCreatedSuccess extends StatefulWidget {
 class _ProductCreatedSuccessState extends State<ProductCreatedSuccess> {
   bool _sharing = false;
   bool _shared = false;
+  bool _live = false; // true only when the product is already approved
+
+  @override
+  void initState() {
+    super.initState();
+    _checkStatus();
+  }
+
+  Future<void> _checkStatus() async {
+    try {
+      final ad = await EcomApi.fetchAd(widget.productId);
+      if (mounted && ad != null && ad.status == 10) setState(() => _live = true);
+    } catch (_) {}
+  }
 
   void _goHome() {
     Get.until((route) => route.isFirst);
@@ -67,8 +82,17 @@ class _ProductCreatedSuccessState extends State<ProductCreatedSuccess> {
         crossAxisAlignment: CrossAxisAlignment.center,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          BodyLargeText(productAddedSuccessfullyString.tr),
+          BodyLargeText(_live
+              ? productAddedSuccessfullyString.tr
+              : 'Submitted for review'),
+          if (!_live) ...[
+            const SizedBox(height: 10),
+            const Text(
+                'Your product will go live in the marketplace once the admin approves it. You will get a notification.',
+                textAlign: TextAlign.center),
+          ],
           const SizedBox(height: 40),
+          if (_live)
           AppThemeButton(
               text: _shared
                   ? postedString.tr
@@ -76,7 +100,7 @@ class _ProductCreatedSuccessState extends State<ProductCreatedSuccess> {
                       ? loadingString.tr
                       : shareToFeedString.tr,
               onPress: (_sharing || _shared) ? () {} : _share),
-          const SizedBox(height: 20),
+          if (_live) const SizedBox(height: 20),
           AppThemeBorderButton(
               text: addMoreProductsString.tr,
               onPress: () {

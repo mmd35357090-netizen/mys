@@ -33,9 +33,9 @@ class _Slot {
 
 const List<_Slot> _slots = [
   _Slot('front', 'ID / Passport (front)', 'A clear photo of your ID card or passport', true, Icons.badge_outlined),
-  _Slot('back', 'ID (back)', 'Back side of the ID card', false, Icons.credit_card_outlined),
-  _Slot('selfie', 'Selfie holding your ID', 'Helps us approve you faster', false, Icons.face_retouching_natural_outlined),
-  _Slot('business', 'Trade licence or shop photo', 'Optional, but builds buyer trust', false, Icons.storefront_outlined),
+  _Slot('back', 'ID (back)', 'Back side of the ID card', true, Icons.credit_card_outlined),
+  _Slot('selfie', 'Selfie holding your ID', 'Hold your ID next to your face', true, Icons.face_retouching_natural_outlined),
+  _Slot('business', 'Trade licence or shop photo', 'Your trade licence, or a photo of your shop', true, Icons.storefront_outlined),
 ];
 
 const List<String> _types = [
@@ -120,9 +120,11 @@ class _SellerApplyScreenState extends State<SellerApplyScreen> {
         _warn('Enter your ID or passport number.');
         return false;
       }
-      if (!docs.containsKey('front')) {
-        _warn('Upload the front of your ID or passport.');
-        return false;
+      for (final sl in _slots) {
+        if (!docs.containsKey(sl.key)) {
+          _warn('Upload: ${sl.title}.');
+          return false;
+        }
       }
     }
     return true;

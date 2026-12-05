@@ -6,6 +6,7 @@ import 'mp_widgets.dart';
 import 'countries.dart';
 import 'country_picker.dart';
 import 'seller_plans.dart';
+import 'verification_screen.dart';
 
 const Map<int, String> _kindLabel = {1: 'Own delivery', 2: 'Courier', 3: 'Pickup'};
 
@@ -195,7 +196,24 @@ class _SellingSetupScreenState extends State<SellingSetupScreen> {
                 groupValue: mode,
                 onChanged: canIntl ? (v) => setState(() => mode = v!) : null,
                 title: const Text('Worldwide')),
-            if (!canIntl) _locked('Selling to other countries is not included in your plan.'),
+            if (!canIntl && perms['intl_plan'] == true)
+              Padding(
+                  padding: const EdgeInsets.only(left: 16, bottom: 6),
+                  child: Row(children: [
+                    const Icon(Icons.lock_outline, size: 14, color: Colors.grey),
+                    const SizedBox(width: 6),
+                    const Expanded(
+                        child: Text('Complete International verification to sell to other countries.',
+                            style: TextStyle(color: Colors.grey, fontSize: 12.5))),
+                    TextButton(
+                        onPressed: () async {
+                          await Get.to(() => const VerificationScreen());
+                          load();
+                        },
+                        child: const Text('Verify')),
+                  ]))
+            else if (!canIntl)
+              _locked('Selling to other countries is not included in your plan.'),
             if (mode == 2 && canIntl) ...[
               Wrap(spacing: 6, runSpacing: 6, children: [
                 for (final c in countries)
