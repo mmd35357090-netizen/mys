@@ -9,6 +9,15 @@ String _san(String v) {
   return t.length > 30 ? t.substring(0, 30).trim() : t;
 }
 
+const Map<String, List<String>> _suggest = {
+  'colour': ['Red', 'Green', 'Blue', 'Black', 'White', 'Yellow', 'Pink', 'Orange', 'Purple', 'Grey', 'Brown'],
+  'color': ['Red', 'Green', 'Blue', 'Black', 'White', 'Yellow', 'Pink', 'Orange', 'Purple', 'Grey', 'Brown'],
+  'size': ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free size', '36', '38', '40', '42', '44'],
+  'material': ['Cotton', 'Leather', 'Silk', 'Wool', 'Plastic', 'Metal', 'Wood'],
+  'storage': ['64GB', '128GB', '256GB', '512GB', '1TB'],
+};
+const List<String> _quickNames = ['Colour', 'Size', 'Material', 'Storage'];
+
 class _Opt {
   final TextEditingController name = TextEditingController();
   final TextEditingController add = TextEditingController();
@@ -51,6 +60,7 @@ class _VariantsScreenState extends State<VariantsScreen> {
   final List<_Opt> opts = [];
   final Map<String, _Row> rows = {};
   String? busyKey;
+  String? defaultKey; // the option shown first to buyers
 
   @override
   void initState() {
@@ -66,11 +76,13 @@ class _VariantsScreenState extends State<VariantsScreen> {
         basePrice = widget.draftPrice;
         if (ini != null) {
           for (final o in (ini['options'] as List? ?? []).whereType<Map>()) {
-            final x = _Opt();
+            final x = _newOpt();
             x.name.text = '${o['name']}';
             x.values.addAll((o['values'] as List? ?? []).map((e) => '$e'));
             opts.add(x);
           }
+          final dk0 = '${ini['default_key'] ?? ''}';
+          defaultKey = dk0.isEmpty ? null : dk0;
           final urls = (ini['urls'] is Map) ? ini['urls'] as Map : {};
           for (final v in (ini['variants'] as List? ?? []).whereType<Map>()) {
             final row = _Row();
@@ -94,8 +106,9 @@ class _VariantsScreenState extends State<VariantsScreen> {
       basePrice = mpNum(r?['base_price']);
       opts.clear();
       rows.clear();
+      defaultKey = null;
       for (final o in (r?['options'] as List? ?? []).whereType<Map>()) {
-        final x = _Opt();
+        final x = _newOpt();
         x.name.text = '${o['name']}';
         x.values.addAll((o['values'] as List? ?? []).map((e) => '$e'));
         opts.add(x);
@@ -111,6 +124,7 @@ class _VariantsScreenState extends State<VariantsScreen> {
         row.imageFile = (v['image'] == null || '${v['image']}'.isEmpty) ? null : '${v['image']}';
         row.imageUrl = (v['image_url'] == null || '${v['image_url']}'.isEmpty) ? null : '${v['image_url']}';
         rows[key] = row;
+        if (mpInt(v['is_default']) == 1) defaultKey = key;
       }
     });
   }
@@ -130,6 +144,28 @@ class _VariantsScreenState extends State<VariantsScreen> {
       out = next;
     }
     return out;
+  }
+
+  _Opt _newOpt([String name = '']) {
+    final o = _Opt();
+    o.name.text = name;
+    o.name.addListener(() {
+      Future.microtask(() {
+        if (mounted) setState(() {});
+      });
+    });
+    return o;
+  }
+
+  void addQuick(String name) {
+    if (opts.length >= 3) return;
+    setState(() => opts.add(_newOpt(name)));
+  }
+
+  void addSuggested(_Opt o, String v) {
+    if (o.values.any((e) => e.toLowerCase() == v.toLowerCase())) return;
+    if (o.values.length >= 20) return;
+    setState(() => o.values.add(v));
   }
 
   _Row _row(String key) => rows.putIfAbsent(key, () => _Row());
@@ -208,17 +244,18 @@ class _VariantsScreenState extends State<VariantsScreen> {
         return;
       }
     }
+    final dk = (defaultKey != null && combos.any((c) => c.join('|') == defaultKey)) ? defaultKey! : '';
     if (widget.draft) {
       final urls = <String, String>{};
       for (final v in varList) {
         final u = rows['${v['key']}']?.imageUrl;
         if (u != null) urls['${v['key']}'] = u;
       }
-      Navigator.of(context).pop({'options': optList, 'variants': varList, 'urls': urls});
+      Navigator.of(context).pop({'options': optList, 'variants': varList, 'urls': urls, 'default_key': dk});
       return;
     }
     setState(() => saving = true);
-    final res = await EcomApi.variantsSave({'ad_id': widget.adId, 'options': optList, 'variants': varList});
+    final res = await EcomApi.variantsSave({'ad_id': widget.adId, 'options': optList, 'variants': varList, 'default_key': dk});
     if (!mounted) return;
     setState(() => saving = false);
     if (res != null) {
@@ -240,6 +277,18 @@ class _VariantsScreenState extends State<VariantsScreen> {
             for (final v in o.values)
               Chip(label: Text(v), onDeleted: () => setState(() => o.values.remove(v))),
           ]),
+        Builder(builder: (_) {
+          final sg = _suggest[o.name.text.trim().toLowerCase()];
+          if (sg == null) return const SizedBox.shrink();
+          final left = sg.where((v) => !o.values.any((e) => e.toLowerCase() == v.toLowerCase())).toList();
+          if (left.isEmpty) return const SizedBox.shrink();
+          return Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final v in left)
+                  ActionChip(label: Text('+ $v'), onPressed: () => addSuggested(o, v)),
+              ]));
+        }),
         const SizedBox(height: 8),
         Row(children: [
           Expanded(
@@ -261,7 +310,23 @@ class _VariantsScreenState extends State<VariantsScreen> {
     final busy = busyKey == key;
     return mpCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(c.join(' / '), style: const TextStyle(fontWeight: FontWeight.bold)),
+      Row(children: [
+        Expanded(child: Text(c.join(' / '), style: const TextStyle(fontWeight: FontWeight.bold))),
+        if (defaultKey == key)
+          Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: Colors.green.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(20)),
+              child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.star, size: 14, color: Colors.green),
+                SizedBox(width: 3),
+                Text('Default', style: TextStyle(color: Colors.green, fontSize: 12, fontWeight: FontWeight.w700)),
+              ]))
+        else
+          TextButton(
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8), minimumSize: const Size(0, 28)),
+              onPressed: () => setState(() => defaultKey = key),
+              child: const Text('Make default', style: TextStyle(fontSize: 12))),
+      ]),
       const SizedBox(height: 8),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         InkWell(
@@ -315,12 +380,20 @@ class _VariantsScreenState extends State<VariantsScreen> {
           Text(widget.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           const SizedBox(height: 4),
           const Text('Add options like Colour or Size. Each combination gets its own stock, an optional price and an optional image. '
-              'The total stock of the product becomes the sum of all variants.',
+              'The total stock of the product becomes the sum of all variants. Tap "Make default" on the option you want buyers to see first (usually the one with the most stock).',
               style: TextStyle(color: Colors.grey, fontSize: 12.5)),
           const SizedBox(height: 12),
+          if (opts.length < 3)
+            Wrap(spacing: 8, runSpacing: 4, children: [
+              const Padding(padding: EdgeInsets.only(top: 10), child: Text('Quick add:')),
+              for (final q in _quickNames)
+                if (!opts.any((o) => o.name.text.trim().toLowerCase() == q.toLowerCase()))
+                  ActionChip(label: Text('+ $q'), onPressed: () => addQuick(q)),
+            ]),
+          const SizedBox(height: 8),
           for (int i = 0; i < opts.length; i++) _optCard(i, opts[i]),
           if (opts.length < 3)
-            mpButton('Add option', () => setState(() => opts.add(_Opt())), outlined: true),
+            mpButton('Add option', () => setState(() => opts.add(_newOpt())), outlined: true),
           if (cs.isNotEmpty) ...[
             const SizedBox(height: 16),
             Text('Variants (${cs.length})', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),

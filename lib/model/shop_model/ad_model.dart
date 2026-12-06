@@ -35,6 +35,10 @@ class AdModel {
   int stock = 1;
   double deliveryFeeInside = 0;
   double deliveryFeeOutside = 0;
+  int soldCount = 0; // finished orders (quantity)
+  int? dealEnd; // deal end, epoch seconds
+  double? priceMin; // cheapest in-stock variant (variable products)
+  double? priceMax; // dearest in-stock variant
   bool allowWallet = true;
   bool allowCod = true;
   bool isShopProduct = false;
@@ -118,7 +122,11 @@ class AdModel {
       ..isShopProduct = '${json["is_shop_product"] ?? 0}' == '1'
       ..ratingAvg = double.tryParse('${json["rating_avg"] ?? 0}') ?? 0
       ..ratingCount = int.tryParse('${json["rating_count"] ?? 0}') ?? 0
-      ..sellerId = int.tryParse('${json["seller_id"] ?? 0}') ?? 0;
+      ..sellerId = int.tryParse('${json["seller_id"] ?? 0}') ?? 0
+      ..soldCount = int.tryParse('${json["sold_count"] ?? 0}') ?? 0
+      ..dealEnd = _epoch(json["deal_end_date"])
+      ..priceMin = double.tryParse('${json["price_min"] ?? ''}')
+      ..priceMax = double.tryParse('${json["price_max"] ?? ''}');
   }
 
   Map<String, dynamic> toJson() => {
@@ -169,6 +177,46 @@ class AdModel {
   String get dealPriceString {
     // return (currency ?? '\$') + ' ' + dealPrice.toString();
     return '\$ $dealPrice';
+  }
+
+  static int? _epoch(dynamic v) {
+    if (v == null) return null;
+    final n = int.tryParse('$v');
+    if (n != null) return n > 0 ? n : null;
+    final d = DateTime.tryParse('$v');
+    return d == null ? null : d.millisecondsSinceEpoch ~/ 1000;
+  }
+
+  bool get isNew {
+    final c = createdAt;
+    if (c == null || !isShopProduct) return false;
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    return now - c >= 0 && now - c < 7 * 86400;
+  }
+
+  bool get bestSeller => isShopProduct && soldCount >= 50;
+  String? get soldLabel => isShopProduct && soldCount >= 10 ? '$soldCount sold' : null;
+
+  /// "Ends in 2d 4h" while a discount is running and ends within 30 days.
+  String? get dealCountdown {
+    if (isDeal != 1 || dealEnd == null) return null;
+    final left = dealEnd! - DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    if (left <= 0 || left > 30 * 86400) return null;
+    final d = left ~/ 86400, h = (left % 86400) ~/ 3600, m = (left % 3600) ~/ 60;
+    if (d > 0) return 'Ends in ${d}d ${h}h';
+    if (h > 0) return 'Ends in ${h}h ${m}m';
+    return 'Ends in ${m}m';
+  }
+
+  /// Variable product whose options have different prices.
+  bool get hasRange => isShopProduct && priceMin != null && priceMax != null && priceMax! > priceMin! + 0.004;
+
+  /// Shop product with no delivery charge at all.
+  bool get freeDelivery => isShopProduct && deliveryFeeInside <= 0 && deliveryFeeOutside <= 0;
+
+  String get priceRangeString {
+    String f(double n) => n == n.roundToDouble() ? n.toStringAsFixed(0) : n.toStringAsFixed(2);
+    return '${currency ?? '\$'} ${f(priceMin ?? 0)} – ${f(priceMax ?? 0)}';
   }
 
   String get finalPriceString {

@@ -39,7 +39,8 @@ class _ProductCreatedSuccessState extends State<ProductCreatedSuccess> {
       final res = await EcomApi.variantsSave({
         'ad_id': widget.productId,
         'options': d['options'],
-        'variants': d['variants']
+        'variants': d['variants'],
+        'default_key': d['default_key'] ?? ''
       });
       if (res == null) {
         AppUtil.showToast(

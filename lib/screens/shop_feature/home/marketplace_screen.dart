@@ -118,8 +118,8 @@ class _MarketplaceState extends State<Marketplace> {
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 2,
-                              childAspectRatio: 0.5,
-                              mainAxisSpacing: 12,
+                              childAspectRatio: 0.56,
+                              mainAxisSpacing: 14,
                               crossAxisSpacing: 12),
                       itemCount: items.length,
                       itemBuilder: (ctx, i) => _ProductCard(
@@ -320,15 +320,18 @@ class _ProductCardState extends State<_ProductCard> {
       child: Container(
         decoration: BoxDecoration(
           color: AppColorConstants.cardColor,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-              color: AppColorConstants.dividerColor.withValues(alpha: 0.5),
-              width: 0.6),
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.07),
+                blurRadius: 10,
+                offset: const Offset(0, 3))
+          ],
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           AspectRatio(
-            aspectRatio: 1,
+            aspectRatio: 1.05,
             child: Stack(fit: StackFit.expand, children: [
               a.images.isEmpty
                   ? Container(
@@ -344,10 +347,28 @@ class _ProductCardState extends State<_ProductCard> {
                 left: 8,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if (off > 0) _tag('-$off%', Colors.red),
+                  if (a.freeDelivery && canBuy) _tag('Free delivery', Colors.green),
+                  if (a.bestSeller) _tag('Best seller', Colors.purple) else if (a.isNew) _tag('New', Colors.blue),
                   if (a.featured == 1) _tag('Featured', Colors.amber, dark: true),
                   if (sold || out) _tag(sold ? 'Sold' : 'Out of stock', Colors.black87),
                 ]),
               ),
+              if (a.dealCountdown != null && canBuy)
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    color: Colors.deepOrange.withValues(alpha: 0.92),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      const Icon(Icons.timer_outlined, size: 14, color: Colors.white),
+                      const SizedBox(width: 4),
+                      Text(a.dealCountdown!,
+                          style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                    ]),
+                  ),
+                ),
               Positioned(
                 top: 6,
                 right: 6,
@@ -378,15 +399,18 @@ class _ProductCardState extends State<_ProductCard> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 13.5, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
+                        fontSize: 14, fontWeight: FontWeight.w600, height: 1.25)),
+                const SizedBox(height: 5),
                 Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(a.finalPriceString,
+                  Flexible(
+                      child: Text(a.hasRange ? a.priceRangeString : a.finalPriceString,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: theme)),
-                  if (deal) ...[
+                          fontSize: a.hasRange ? 14 : 16,
+                          fontWeight: FontWeight.w800,
+                          color: theme))),
+                  if (deal && !a.hasRange) ...[
                     const SizedBox(width: 6),
                     Text('$cur ${base.toStringAsFixed(2)}',
                         style: const TextStyle(
@@ -403,21 +427,33 @@ class _ProductCardState extends State<_ProductCard> {
                       Text(' (${a.ratingCount})', style: const TextStyle(fontSize: 11, color: Colors.grey)),
                     ]),
                   ),
+                if (a.soldLabel != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(a.soldLabel!, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                  ),
                 if (a.isShopProduct && canBuy && a.stock <= 5)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
                     child: Text('Only ${a.stock} left',
-                        style: const TextStyle(fontSize: 11, color: Colors.orange)),
+                        style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.deepOrange)),
                   ),
                 const Spacer(),
                 Row(children: [
                   if (a.isShopProduct && canBuy)
-                    SizedBox(
-                      width: 36,
-                      height: 32,
+                    Container(
+                      width: 34,
+                      height: 34,
+                      margin: const EdgeInsets.only(right: 6),
+                      decoration: BoxDecoration(
+                          color: theme.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(10)),
                       child: IconButton(
                         padding: EdgeInsets.zero,
-                        icon: Icon(Icons.add_shopping_cart, size: 20, color: theme),
+                        icon: Icon(Icons.add_shopping_cart, size: 18, color: theme),
                         onPressed: () async {
                           if (await EcomApi.cartAdd(a.id ?? 0)) {
                             AppUtil.showToast(message: 'Added to cart', isSuccess: true);
@@ -427,7 +463,7 @@ class _ProductCardState extends State<_ProductCard> {
                     ),
                   Expanded(
                     child: SizedBox(
-                      height: 32,
+                      height: 34,
                       child: ElevatedButton(
                         onPressed: !canBuy
                             ? null
@@ -437,7 +473,7 @@ class _ProductCardState extends State<_ProductCard> {
                         style: ElevatedButton.styleFrom(
                             padding: EdgeInsets.zero,
                             backgroundColor: theme,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
                         child: Text(
                             !canBuy ? 'Unavailable' : a.isShopProduct ? 'Buy now' : 'View',
                             style: const TextStyle(color: Colors.white, fontSize: 13)),
