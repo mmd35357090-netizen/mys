@@ -19,8 +19,10 @@ import '../model/live_model.dart';
 import '../screens/calling/accept_call.dart';
 import '../screens/competitions/competition_detail_screen.dart';
 import '../screens/home_feed/comments_screen.dart';
-import '../util/shared_prefs.dart';
+import '../screens/profile/follow_requests.dart';
+import '../screens/settings_menu/notifications.dart';
 import '../screens/marketplace/mp_notification_router.dart';
+import '../util/shared_prefs.dart';
 
 class NotificationManager {
   static final NotificationManager _singleton =
@@ -91,6 +93,10 @@ class NotificationManager {
 
     if (callType != null) {
       showHideCallNotificationsOnAndroid(message);
+    } else if (!Get.isRegistered<UserProfileManager>()) {
+      // Running in the background isolate (app closed / in background): GetX and the UI
+      // do not exist there. The system already shows the notification, so do nothing.
+      return;
     } else {
       // if (Platform.isAndroid) {
       //   // handleAndroidNotifications(message);
@@ -182,25 +188,58 @@ class NotificationManager {
             jsonDecode(response.payload!), false, true);
       }
     } else {
-      FGBGEvents.instance.stream.listen((event) {
-        handleNotificationTap(jsonDecode(response.payload!),
-            event == FGBGType.foreground ? true : false);
-      });
+      // handle this tap once. (Listening forever made every earlier tap run
+      // again on each return from the background.)
+      final dynamic tapData = jsonDecode(response.payload!);
+      handleNotificationTap(tapData, false);
     }
+  }
+
+  /// Notification that started the app from the closed state. It is handled once the
+  /// home screen is ready (see [handleLaunchNotification]).
+  static Map<String, dynamic>? launchData;
+
+  /// Waits (max ~25 s) until the user is logged in and the first screen is shown,
+  /// then opens the page the notification points to.
+  Future<void> handleLaunchNotification(Map<String, dynamic> data) async {
+    // Wait (max ~60 s: biometric / slow network) until the Dashboard is really on top.
+    // The loading screen does Get.offAll(Dashboard), which would wipe a page opened earlier.
+    bool ready = false;
+    for (int i = 0; i < 120; i++) {
+      await Future.delayed(const Duration(milliseconds: 500));
+      try {
+        if (Get.isRegistered<UserProfileManager>() &&
+            Get.find<UserProfileManager>().user.value != null &&
+            Get.key.currentState != null &&
+            Get.currentRoute.contains('DashboardScreen')) {
+          ready = true;
+          break;
+        }
+      } catch (_) {}
+    }
+    if (!ready) return;
+    await Future.delayed(const Duration(milliseconds: 800));
+    await handleNotificationTap(data, false);
   }
 
   handleNotificationTap(dynamic data, bool isInForeground) async {
     try {
-      await _handleNotificationTapInner(data, isInForeground);
-    } catch (_) {}
+      await _handleNotificationTap(data, isInForeground);
+    } catch (e) {
+      // a bad / incomplete notification must never crash or close the app
+      debugPrint('Notification tap error: $e');
+    }
   }
 
-  _handleNotificationTapInner(dynamic data, bool isInForeground) async {
+  _handleNotificationTap(dynamic data, bool isInForeground) async {
+    if (!Get.isRegistered<AgoraLiveController>()) return;
     final AgoraLiveController agoraLiveController = Get.find();
 
     int notificationType =
-        int.parse(data['notification_type'] as String? ?? '0');
-    String accountId = data['receiver_id'] as String;
+        int.tryParse((data['notification_type'] ?? '0').toString()) ?? 0;
+    // chat push always carries a room id: open that chat even if the type is missing
+    if (notificationType == 0 && data['room'] != null) notificationType = 100;
+    String accountId = (data['receiver_id'] ?? '').toString();
     SayHiAppAccount? account = await SharedPrefs().getAccount(accountId);
 
     if (isInForeground) {
@@ -208,10 +247,7 @@ class NotificationManager {
       handleForegroundNotifications(data);
     } else {
       // go to screen
-      if (notificationType >= 60 && notificationType <= 62) {
-        openMarketplaceNotification(
-            notificationType, int.tryParse('${data['reference_id']}') ?? 0);
-      } else if (notificationType == 1) {
+      if (notificationType == 1) {
         int referenceId = int.parse(data['reference_id'] as String);
         // following notification
 
@@ -249,7 +285,7 @@ class NotificationManager {
             ),
             account: account);
       } else if (notificationType == 100) {
-        int? roomId = data['room'] as int?;
+        int? roomId = int.tryParse((data['room'] ?? '').toString());
         if (roomId != null) {
           ChatApi.getChatRoomDetail(roomId, resultCallback: (result) {
             navigateFromNotification(
@@ -286,27 +322,60 @@ class NotificationManager {
                 }
               }
             });
+      } else if (notificationType >= 60 && notificationType <= 62) {
+        openMarketplaceNotification(notificationType,
+            int.tryParse((data['reference_id'] ?? '').toString()) ?? 0);
+      } else {
+        // every other type: open its page, or the notification list as a safe default
+        final Widget? page = _pageForType(notificationType, data);
+        navigateFromNotification(
+            widget: page ?? const NotificationsScreen(), account: account);
       }
+    }
+  }
+
+  /// Page for the simple "reference_id" notification types. null = no special page.
+  Widget? _pageForType(int type, dynamic data) {
+    final int? ref = int.tryParse((data['reference_id'] ?? '').toString());
+    switch (type) {
+      case 5: // won competition
+        if (ref == null) return null;
+        return CompetitionDetailScreen(
+            competitionId: ref, refreshPreviousScreen: () {});
+      case 7: // mentioned in a post
+        if (ref == null) return null;
+        return SinglePostDetail(postId: ref);
+      case 14: // your profile was liked
+      case 16: // follow request accepted
+        if (ref == null) return null;
+        return OtherUserProfile(userId: ref);
+      case 15: // new follow request
+        return const FollowRequestList();
+      default:
+        return null;
     }
   }
 
   handleForegroundNotifications(dynamic data) async {
     try {
-      await _handleForegroundNotificationsInner(data);
-    } catch (_) {}
+      await _handleForegroundNotifications(data);
+    } catch (e) {
+      debugPrint('Foreground notification error: $e');
+    }
   }
 
-  _handleForegroundNotificationsInner(dynamic data) async {
+  _handleForegroundNotifications(dynamic data) async {
+    if (!Get.isRegistered<AgoraLiveController>()) return;
     int notificationType =
-        int.parse(data['notification_type'] as String? ?? '0');
-    String accountId = data['receiver_id'] as String;
+        int.tryParse((data['notification_type'] ?? '0').toString()) ?? 0;
+    String accountId = (data['receiver_id'] ?? '').toString();
     SayHiAppAccount? account = await SharedPrefs().getAccount(accountId);
     final AgoraLiveController agoraLiveController = Get.find();
 
     if (notificationType == 1) {
       int referenceId = int.parse(data['reference_id'] as String);
 
-      String message = data['body'];
+      String message = (data['body'] ?? data['title'] ?? '').toString();
 
       // following notification
       UsersApi.getOtherUser(
@@ -321,7 +390,7 @@ class NotificationManager {
           });
     } else if (notificationType == 2) {
       int referenceId = int.parse(data['reference_id'] as String);
-      String message = data['title'];
+      String message = (data['title'] ?? data['body'] ?? '').toString();
       // comment notification
 
       showNotificationBanner(
@@ -337,7 +406,7 @@ class NotificationManager {
       // liked post notification
 
       int referenceId = int.parse(data['reference_id'] as String);
-      String message = data['title'];
+      String message = (data['title'] ?? data['body'] ?? '').toString();
 
       showNotificationBanner(
           title: newLikeString.tr,
@@ -347,10 +416,10 @@ class NotificationManager {
             postId: referenceId,
           ));
     } else if (notificationType >= 60 && notificationType <= 62) {
-      final int ref = int.tryParse('${data['reference_id']}') ?? 0;
+      final int ref = int.tryParse((data['reference_id'] ?? '').toString()) ?? 0;
       showNotificationBanner(
-          title: '${data['title'] ?? 'Marketplace'}',
-          message: '${data['body'] ?? ''}',
+          title: (data['title'] ?? 'Marketplace').toString(),
+          message: (data['body'] ?? '').toString(),
           account: account,
           callback: () => openMarketplaceNotification(notificationType, ref));
     } else if (notificationType == 4) {
@@ -361,7 +430,7 @@ class NotificationManager {
       String channelName = data['channelName'];
       String agoraToken = data['token'];
       int userId = int.parse(data['userId'] as String);
-      String message = data['body'];
+      String message = (data['body'] ?? data['title'] ?? '').toString();
 
       UsersApi.getOtherUser(
           userId: userId,
@@ -380,6 +449,16 @@ class NotificationManager {
                   agoraLiveController.joinAsAudience(live: live);
                 });
           });
+    } else if (notificationType != 100) {
+      // all other types: simple banner; tap opens the page (or the notification list)
+      final String title = (data['title'] ?? '').toString();
+      final String message = (data['body'] ?? '').toString();
+      showNotificationBanner(
+          title: title,
+          message: message,
+          account: account,
+          navigateTo:
+              _pageForType(notificationType, data) ?? const NotificationsScreen());
     }
   }
 
@@ -387,7 +466,9 @@ class NotificationManager {
       {required Widget widget, required SayHiAppAccount? account}) {
     // OverlaySupportEntry.of(Get.context!)!.dismiss();
     UserProfileManager manager = Get.find();
-    if (manager.user.value!.id.toString() == account?.userId) {
+    if (manager.user.value == null) return;
+    // (account == null happens when the notification has no receiver id: just open the page)
+    if (account == null || manager.user.value!.id.toString() == account.userId) {
       Get.to(() => widget);
     } else {
       if (account != null) {
@@ -485,6 +566,8 @@ performActionOnCallNotificationBanner(
 
         if (askConfirmation) {
           if (Get.context == null) {
+            // app was closed: after this call ends, go to the home screen (nothing is behind it)
+            isLaunchedFromCallNotification = true;
             runApp(Phoenix(
                 child: SocialifiedApp(
               startScreen: AcceptCallScreen(
