@@ -36,7 +36,7 @@ class EnterAdDetailState extends State<EnterAdDetail> {
             title: 'New product',
             draft: true,
             initial: mpDraftVariants,
-            draftPrice: double.tryParse(widget.adModel.price) ?? 0)));
+            draftPrice: double.tryParse(widget.adModel.price ?? '') ?? 0)));
     if (r != null && mounted) {
       setState(() {
         mpDraftVariants = r;
