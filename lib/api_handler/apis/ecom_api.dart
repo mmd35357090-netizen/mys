@@ -131,6 +131,10 @@ class EcomApi {
   static Future<Map<String, dynamic>?> orderInfo(int orderId) =>
       _get('${_b}order-info?id=$orderId', toastOnError: false);
 
+  /// Seller dashboard numbers (earnings, orders, product health, last 7 days).
+  static Future<Map<String, dynamic>?> dashboard() =>
+      _get('${_b}seller-dashboard', toastOnError: false);
+
   /// Puts a sold or expired product back on sale (stock is ignored when the product has variants).
   static Future<Map<String, dynamic>?> relist(int adId, int stock) =>
       _post('${_b}relist', {'ad_id': adId, 'stock': stock});
