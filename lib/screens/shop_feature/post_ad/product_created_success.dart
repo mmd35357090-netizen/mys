@@ -4,6 +4,10 @@ import '../../../helper/enum.dart';
 import '../../../helper/enum_linking.dart';
 import '../../../helper/imports/common_import.dart';
 import '../../../api_handler/apis/ecom_api.dart';
+import '../../marketplace/variants_screen.dart';
+
+/// Variants filled on the product-detail step; saved right after the product is created.
+Map? mpDraftVariants;
 
 class ProductCreatedSuccess extends StatefulWidget {
   final int productId;
@@ -23,12 +27,38 @@ class _ProductCreatedSuccessState extends State<ProductCreatedSuccess> {
   void initState() {
     super.initState();
     _checkStatus();
+    if (mpDraftVariants != null) {
+      final d = mpDraftVariants!;
+      mpDraftVariants = null;
+      _saveDraft(d);
+    }
+  }
+
+  Future<void> _saveDraft(Map d) async {
+    try {
+      final res = await EcomApi.variantsSave({
+        'ad_id': widget.productId,
+        'options': d['options'],
+        'variants': d['variants']
+      });
+      if (res == null) {
+        AppUtil.showToast(
+            message: 'Variants were not saved. Tap Add colour / size variants to try again.',
+            isSuccess: false);
+      }
+    } catch (_) {}
+  }
+
+  void _openVariants() {
+    if (!mounted) return;
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => VariantsScreen(adId: widget.productId, title: 'Product')));
   }
 
   Future<void> _checkStatus() async {
     try {
-      final ad = await EcomApi.fetchAd(widget.productId);
-      if (mounted && ad != null && ad.status == 10) setState(() => _live = true);
+      final st = await EcomApi.adStatus(widget.productId);
+      if (mounted && st == 10) setState(() => _live = true);
     } catch (_) {}
   }
 
@@ -91,7 +121,10 @@ class _ProductCreatedSuccessState extends State<ProductCreatedSuccess> {
                 'Your product will go live in the marketplace once the admin approves it. You will get a notification.',
                 textAlign: TextAlign.center),
           ],
-          const SizedBox(height: 40),
+          const SizedBox(height: 24),
+          AppThemeBorderButton(
+              text: 'Manage colour / size variants', onPress: _openVariants),
+          const SizedBox(height: 24),
           if (_live)
           AppThemeButton(
               text: _shared

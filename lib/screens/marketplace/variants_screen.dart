@@ -28,7 +28,17 @@ class _Row {
 class VariantsScreen extends StatefulWidget {
   final int adId;
   final String title;
-  const VariantsScreen({super.key, required this.adId, required this.title});
+  /// Draft mode (new product, adId == 0): nothing is sent to the server; the screen returns the filled data.
+  final bool draft;
+  final Map? initial;
+  final double draftPrice;
+  const VariantsScreen(
+      {super.key,
+      required this.adId,
+      required this.title,
+      this.draft = false,
+      this.initial,
+      this.draftPrice = 0});
 
   @override
   State<VariantsScreen> createState() => _VariantsScreenState();
@@ -49,6 +59,34 @@ class _VariantsScreenState extends State<VariantsScreen> {
   }
 
   Future<void> load() async {
+    if (widget.draft) {
+      final ini = widget.initial;
+      setState(() {
+        loading = false;
+        basePrice = widget.draftPrice;
+        if (ini != null) {
+          for (final o in (ini['options'] as List? ?? []).whereType<Map>()) {
+            final x = _Opt();
+            x.name.text = '${o['name']}';
+            x.values.addAll((o['values'] as List? ?? []).map((e) => '$e'));
+            opts.add(x);
+          }
+          final urls = (ini['urls'] is Map) ? ini['urls'] as Map : {};
+          for (final v in (ini['variants'] as List? ?? []).whereType<Map>()) {
+            final row = _Row();
+            row.stock.text = '${v['stock']}';
+            row.price.text = '${v['price'] ?? ''}';
+            row.sku.text = '${v['sku'] ?? ''}';
+            final f = '${v['image'] ?? ''}';
+            row.imageFile = f.isEmpty ? null : f;
+            final u = urls['${v['key']}'];
+            row.imageUrl = u == null ? null : '$u';
+            rows['${v['key']}'] = row;
+          }
+        }
+      });
+      return;
+    }
     final r = await EcomApi.variants(widget.adId, toast: true);
     if (!mounted) return;
     setState(() {
@@ -170,6 +208,15 @@ class _VariantsScreenState extends State<VariantsScreen> {
         return;
       }
     }
+    if (widget.draft) {
+      final urls = <String, String>{};
+      for (final v in varList) {
+        final u = rows['${v['key']}']?.imageUrl;
+        if (u != null) urls['${v['key']}'] = u;
+      }
+      Navigator.of(context).pop({'options': optList, 'variants': varList, 'urls': urls});
+      return;
+    }
     setState(() => saving = true);
     final res = await EcomApi.variantsSave({'ad_id': widget.adId, 'options': optList, 'variants': varList});
     if (!mounted) return;
@@ -281,9 +328,9 @@ class _VariantsScreenState extends State<VariantsScreen> {
             for (final c in cs) _varCard(c),
           ],
           const SizedBox(height: 12),
-          mpButton(saving ? 'Saving...' : 'Save variants', saving ? null : () => save()),
+          mpButton(saving ? 'Saving...' : (widget.draft ? 'Done' : 'Save variants'), saving ? null : () => save()),
           const SizedBox(height: 8),
-          if (rows.isNotEmpty || opts.isNotEmpty)
+          if (!widget.draft && (rows.isNotEmpty || opts.isNotEmpty))
             mpButton('Remove variants', saving ? null : () async {
               if (await mpConfirm('Remove variants', 'This product becomes a simple product again. Items with variants in buyers\' carts are removed.')) {
                 save(clear: true);

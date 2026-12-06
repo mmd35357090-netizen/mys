@@ -1,4 +1,5 @@
 import '../../components/notification_tile.dart';
+import '../marketplace/mp_notification_router.dart';
 import '../../controllers/notification/notifications_controller.dart';
 import '../../controllers/profile/profile_controller.dart';
 import '../../helper/imports/common_import.dart';
@@ -305,6 +306,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   handleNotificationTap(NotificationModel notification) {
     _notificationController.markNotificationAsRead(notification.id);
+    if (notification.rawType >= 60 && notification.rawType <= 62) {
+      openMarketplaceNotification(notification.rawType, notification.refId);
+      return;
+    }
     if (notification.type == SMNotificationType.follow) {
       int userId = notification.actionBy!.id;
       Get.to(() => OtherUserProfile(userId: userId));

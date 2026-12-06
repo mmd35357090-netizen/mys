@@ -157,6 +157,14 @@ class EcomApi {
   static Future<Map<String, dynamic>?> profileSave(Map param) =>
       _post('${_b}profile-save', param);
 
+  /// Status number of one product, or null. Never shows an error toast.
+  static Future<int?> adStatus(int id) async {
+    final r = await _get('ads/$id', toastOnError: false);
+    final d = r?['ad'];
+    if (d is Map && d['status'] != null) return int.tryParse('${d['status']}');
+    return null;
+  }
+
   /// Loads one product (for opening it from a store page).
   static Future<AdModel?> fetchAd(int id) async {
     final r = await _get('ads/$id');

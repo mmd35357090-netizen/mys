@@ -2,6 +2,8 @@ import 'package:foap/helper/imports/common_import.dart';
 import 'package:foap/model/shop_model/category.dart';
 import 'package:foap/screens/shop_feature/post_ad/upload_product_images.dart';
 import '../../../model/shop_model/ad_model.dart';
+import '../../marketplace/variants_screen.dart';
+import 'product_created_success.dart' show mpDraftVariants;
 
 class EnterAdDetail extends StatefulWidget {
   final AdModel adModel;
@@ -17,6 +19,32 @@ class EnterAdDetailState extends State<EnterAdDetail> {
   TextEditingController description = TextEditingController();
   TextEditingController price = TextEditingController();
   TextEditingController stock = TextEditingController();
+  bool isVariable = false;
+
+  int get _draftStock {
+    int t = 0;
+    for (final v in (mpDraftVariants?['variants'] as List? ?? []).whereType<Map>()) {
+      t += int.tryParse('${v['stock']}') ?? 0;
+    }
+    return t;
+  }
+
+  Future<void> _openDraft() async {
+    final r = await Navigator.of(context).push<Map>(MaterialPageRoute(
+        builder: (_) => VariantsScreen(
+            adId: 0,
+            title: 'New product',
+            draft: true,
+            initial: mpDraftVariants,
+            draftPrice: double.tryParse(widget.adModel.price) ?? 0)));
+    if (r != null && mounted) {
+      setState(() {
+        mpDraftVariants = r;
+        final t = _draftStock;
+        widget.adModel.stock = t < 1 ? 1 : t;
+      });
+    }
+  }
   TextEditingController feeInside = TextEditingController();
   TextEditingController feeOutside = TextEditingController();
 
@@ -36,6 +64,7 @@ class EnterAdDetailState extends State<EnterAdDetail> {
     price.text = widget.adModel.price == null ? '' : '${widget.adModel.price}';
     currency = widget.adModel.currency ?? '\$';
     stock.text = '${widget.adModel.stock}';
+    mpDraftVariants = null;
     feeInside.text = widget.adModel.deliveryFeeInside == 0
         ? ''
         : '${widget.adModel.deliveryFeeInside}';
@@ -130,9 +159,56 @@ class EnterAdDetailState extends State<EnterAdDetail> {
                                 style: TextStyle(
                                     fontSize: 16, fontWeight: FontWeight.bold)),
                             const SizedBox(height: 10),
-                            numberField(stock, 'Quantity in stock', '1', (v) {
-                              widget.adModel.stock = int.tryParse(v) ?? 0;
-                            }),
+                            DropdownButtonFormField<bool>(
+                              value: isVariable,
+                              decoration: const InputDecoration(
+                                  labelText: 'Product type',
+                                  border: OutlineInputBorder()),
+                              items: const [
+                                DropdownMenuItem(
+                                    value: false, child: Text('Simple product')),
+                                DropdownMenuItem(
+                                    value: true,
+                                    child: Text('Variable product (colour, size...)')),
+                              ],
+                              onChanged: (v) {
+                                setState(() => isVariable = v ?? false);
+                                if (isVariable && mpDraftVariants == null) {
+                                  _openDraft();
+                                }
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                            if (!isVariable)
+                              numberField(stock, 'Quantity in stock', '1', (v) {
+                                widget.adModel.stock = int.tryParse(v) ?? 0;
+                              })
+                            else
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                    border: Border.all(color: Colors.grey.shade400),
+                                    borderRadius: BorderRadius.circular(10)),
+                                child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                          mpDraftVariants == null
+                                              ? 'No options added yet.'
+                                              : '${(mpDraftVariants!['variants'] as List).length} variants, total stock $_draftStock',
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.bold)),
+                                      const SizedBox(height: 4),
+                                      const Text(
+                                          'Each colour / size gets its own stock, price and photo. A variant without its own price uses the price above.',
+                                          style: TextStyle(fontSize: 12)),
+                                      TextButton(
+                                          onPressed: _openDraft,
+                                          child: Text(mpDraftVariants == null
+                                              ? 'Set up options & variants'
+                                              : 'Edit options & variants')),
+                                    ]),
+                              ),
                             numberField(feeInside,
                                 'Delivery charge inside your city (\$)', '0',
                                 (v) {
@@ -183,7 +259,15 @@ class EnterAdDetailState extends State<EnterAdDetail> {
   }
 
   void nextBtnClicked() {
-    if (widget.adModel.categoryId == null) {
+    if (!isVariable) {
+      mpDraftVariants = null;
+      widget.adModel.stock = int.tryParse(stock.text.trim()) ?? widget.adModel.stock;
+    }
+    if (isVariable && (mpDraftVariants == null || _draftStock < 1)) {
+      AppUtil.showToast(
+          message: 'Add your options and at least 1 item of stock for the variants.',
+          isSuccess: false);
+    } else if (widget.adModel.categoryId == null) {
       AppUtil.showToast(message: selectAdTypeString, isSuccess: false);
     } else if (widget.adModel.title == null) {
       AppUtil.showToast(message: enterTitleString, isSuccess: false);

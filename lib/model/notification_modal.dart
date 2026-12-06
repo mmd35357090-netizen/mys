@@ -20,6 +20,8 @@ class NotificationModel {
   String notificationDate = earlierString.tr;
   bool readStatus;
   CollaborationModel? collaboration;
+  int rawType; // server notification type (60 order, 61 product, 62 seller account)
+  int refId; // id the notification points to
 
   NotificationModel(
       {required this.id,
@@ -28,6 +30,8 @@ class NotificationModel {
       required this.date,
       required this.type,
       this.readStatus = false,
+      this.rawType = 0,
+      this.refId = 0,
       this.actionBy,
       this.competition,
       this.post,
@@ -57,6 +61,8 @@ class NotificationModel {
             ? CollaborationModel.fromJson(json["refrenceDetails"])
             : null,
         readStatus: json["read_status"] == 1,
+        rawType: int.tryParse('${json["type"]}') ?? 0,
+        refId: int.tryParse('${json["reference_id"]}') ?? 0,
       );
 
   String get notificationTime {
