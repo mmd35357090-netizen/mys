@@ -61,6 +61,7 @@ class _VariantsScreenState extends State<VariantsScreen> {
   final Map<String, _Row> rows = {};
   String? busyKey;
   String? defaultKey; // the option shown first to buyers
+  final TextEditingController sizeGuide = TextEditingController();
 
   @override
   void initState() {
@@ -81,6 +82,7 @@ class _VariantsScreenState extends State<VariantsScreen> {
             x.values.addAll((o['values'] as List? ?? []).map((e) => '$e'));
             opts.add(x);
           }
+          sizeGuide.text = '${ini['size_guide'] ?? ''}';
           final dk0 = '${ini['default_key'] ?? ''}';
           defaultKey = dk0.isEmpty ? null : dk0;
           final urls = (ini['urls'] is Map) ? ini['urls'] as Map : {};
@@ -107,6 +109,7 @@ class _VariantsScreenState extends State<VariantsScreen> {
       opts.clear();
       rows.clear();
       defaultKey = null;
+      sizeGuide.text = '${r?['size_guide'] ?? ''}';
       for (final o in (r?['options'] as List? ?? []).whereType<Map>()) {
         final x = _newOpt();
         x.name.text = '${o['name']}';
@@ -251,11 +254,11 @@ class _VariantsScreenState extends State<VariantsScreen> {
         final u = rows['${v['key']}']?.imageUrl;
         if (u != null) urls['${v['key']}'] = u;
       }
-      Navigator.of(context).pop({'options': optList, 'variants': varList, 'urls': urls, 'default_key': dk});
+      Navigator.of(context).pop({'options': optList, 'variants': varList, 'urls': urls, 'default_key': dk, 'size_guide': sizeGuide.text.trim()});
       return;
     }
     setState(() => saving = true);
-    final res = await EcomApi.variantsSave({'ad_id': widget.adId, 'options': optList, 'variants': varList, 'default_key': dk});
+    final res = await EcomApi.variantsSave({'ad_id': widget.adId, 'options': optList, 'variants': varList, 'default_key': dk, 'size_guide': sizeGuide.text.trim()});
     if (!mounted) return;
     setState(() => saving = false);
     if (res != null) {
@@ -401,6 +404,22 @@ class _VariantsScreenState extends State<VariantsScreen> {
             for (final c in cs) _varCard(c),
           ],
           const SizedBox(height: 12),
+          mpCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Size guide (optional)', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            const Text('Buyers see this as a Size guide on the product page. Example: S = chest 36 in, M = 38 in, L = 40 in',
+                style: TextStyle(color: Colors.grey, fontSize: 12.5)),
+            const SizedBox(height: 8),
+            TextField(
+                controller: sizeGuide,
+                minLines: 3,
+                maxLines: 8,
+                maxLength: 1500,
+                decoration: InputDecoration(
+                    hintText: 'Write your sizes and measurements here',
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)))),
+          ])),
           mpButton(saving ? 'Saving...' : (widget.draft ? 'Done' : 'Save variants'), saving ? null : () => save()),
           const SizedBox(height: 8),
           if (!widget.draft && (rows.isNotEmpty || opts.isNotEmpty))

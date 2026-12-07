@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:foap/controllers/shop/shop_controller.dart';
 import 'package:foap/helper/imports/chat_imports.dart';
 import 'package:foap/helper/imports/common_import.dart';
@@ -30,11 +31,14 @@ class AdDetailState extends State<AdDetailScreen> {
   List<Map> _vOptions = []; // [{name, values[]}]
   List<Map> _variants = []; // [{id, label, options{}, price, stock, image_url}]
   final Map<String, String> _picked = {};
+  String _sizeGuide = '';
+  List<Map> _coupons = [];
 
   @override
   void initState() {
     super.initState();
     _loadVariants().then((_) => _loadQuote());
+    _loadCoupons();
   }
 
   bool get _hasVariants => _variants.isNotEmpty;
@@ -62,8 +66,71 @@ class AdDetailState extends State<AdDetailScreen> {
     setState(() {
       _vOptions = (r['options'] as List? ?? []).whereType<Map>().toList();
       _variants = (r['variants'] as List? ?? []).whereType<Map>().toList();
+      _sizeGuide = '${r['size_guide'] ?? ''}'.trim();
     });
     _preselectDefault();
+  }
+
+  Future<void> _loadCoupons() async {
+    if (!widget.adModel.isShopProduct) return;
+    final l = await EcomApi.publicCoupons();
+    final sid = widget.adModel.sellerId;
+    final mine = l.where((c) => mpInt(c['seller_id']) == 0 || mpInt(c['seller_id']) == sid).toList();
+    if (mounted && mine.isNotEmpty) setState(() => _coupons = mine);
+  }
+
+  void _showSizeGuide() {
+    showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        builder: (_) => Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Icon(Icons.straighten, color: _theme),
+                const SizedBox(width: 8),
+                const Text('Size guide', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ]),
+              const SizedBox(height: 12),
+              Flexible(child: SingleChildScrollView(child: Text(_sizeGuide, style: const TextStyle(fontSize: 14.5, height: 1.5)))),
+              const SizedBox(height: 16),
+              SizedBox(width: double.infinity, child: OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close'))),
+            ])));
+  }
+
+  Widget _couponCard() {
+    return _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Icon(Icons.local_activity_outlined, color: Colors.pink),
+        const SizedBox(width: 8),
+        const Text('Coupons', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+      ]),
+      const SizedBox(height: 10),
+      for (final c in _coupons)
+        Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+              color: Colors.pink.withValues(alpha: 0.07),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.pink.withValues(alpha: 0.35))),
+          child: Row(children: [
+            Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${c['code']}  •  ${c['label']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              if (mpNum(c['min_subtotal']) > 0)
+                Text('On orders of ${mpMoney(c['min_subtotal'])} or more', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            ])),
+            TextButton(
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: '${c['code']}'));
+                  AppUtil.showToast(message: 'Code copied. Paste it at checkout.', isSuccess: true);
+                },
+                child: const Text('Copy')),
+          ]),
+        ),
+    ]));
   }
 
   /// Opens the page on the seller's default option, or the one with the most stock.
@@ -322,6 +389,13 @@ class AdDetailState extends State<AdDetailScreen> {
         ]),
         const SizedBox(height: 14),
       ],
+      if (_sizeGuide.isNotEmpty)
+        Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: OutlinedButton.icon(
+                onPressed: _showSizeGuide,
+                icon: const Icon(Icons.straighten, size: 18),
+                label: const Text('Size guide'))),
       if (sv == null)
         Row(children: [
           const Icon(Icons.info_outline, size: 16, color: Colors.grey),
@@ -395,6 +469,8 @@ class AdDetailState extends State<AdDetailScreen> {
       'reason': '${g?['reason'] ?? 'This product can not be delivered to your address.'}',
       'pays': pays,
       'delivery': delivery,
+      'free_over': mpNum(g?['free_over']),
+      'free_applied': mpInt(g?['free_applied']) == 1,
     };
   }
 
@@ -406,6 +482,10 @@ class AdDetailState extends State<AdDetailScreen> {
         _infoRow(Icons.block, 'Not deliverable', '${s['reason']}', color: Colors.red)
       else ...[
         _infoRow(Icons.local_shipping_outlined, 'Delivery', '${s['delivery']}'),
+        if (mpNum(s['free_over']) > 0)
+          _infoRow(Icons.local_offer_outlined, 'Free delivery',
+              s['free_applied'] == true ? 'Free delivery on this order' : 'Free on orders of ${mpMoney(s['free_over'])} or more',
+              color: Colors.green),
         _infoRow(Icons.payments_outlined, 'Pay with', pays.isEmpty ? 'Ask the seller' : pays.join(' · ')),
       ],
       _infoRow(Icons.shield_outlined, 'Buyer protection', 'Wallet payments are held safely until your order arrives.'),
@@ -553,6 +633,7 @@ class AdDetailState extends State<AdDetailScreen> {
               _titleBlock(),
               if (live && _hasVariants) _optionsCard(),
               if (live) _shipCard(),
+              if (live && _coupons.isNotEmpty) _couponCard(),
               _aboutCard(),
               _sellerCard(),
               if (a.isShopProduct && a.id != null) ReviewsBlock(adId: a.id!),

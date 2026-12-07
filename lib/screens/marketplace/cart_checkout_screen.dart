@@ -229,6 +229,22 @@ class _CartCheckoutScreenState extends State<CartCheckoutScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Delivery · ${g['seller_name'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold)),
       const SizedBox(height: 4),
+      if (!bad && mpNum(g['free_over']) > 0)
+        Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(children: [
+              Icon(Icons.local_shipping_outlined, size: 16, color: mpInt(g['free_applied']) == 1 ? Colors.green : Colors.orange),
+              const SizedBox(width: 6),
+              Expanded(
+                  child: Text(
+                      mpInt(g['free_applied']) == 1
+                          ? 'Free delivery applied'
+                          : 'Add ${mpMoney(g['free_left'])} more to get free delivery',
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: mpInt(g['free_applied']) == 1 ? Colors.green : Colors.orange))),
+            ])),
       if (bad)
         Text('${g['reason'] ?? 'Not available for your address.'}', style: const TextStyle(color: Colors.red))
       else if (opts.isEmpty)
@@ -243,7 +259,7 @@ class _CartCheckoutScreenState extends State<CartCheckoutScreen> {
               onChanged: (v) => setState(() => deliveryPick[sid] = v!),
               title: Text('${o['name']}'),
               subtitle: '${o['eta'] ?? ''}'.isEmpty ? null : Text('${o['eta']}'),
-              secondary: Text(mpMoney(o['fee']), style: const TextStyle(fontWeight: FontWeight.w600))),
+              secondary: Text(mpNum(o['fee']) == 0 ? 'Free' : mpMoney(o['fee']), style: const TextStyle(fontWeight: FontWeight.w600))),
     ]));
   }
 

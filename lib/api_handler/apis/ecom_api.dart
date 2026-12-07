@@ -146,6 +146,12 @@ class EcomApi {
   static Future<Map<String, dynamic>?> variantsSave(Map param) =>
       _post('${_b}variants-save', param);
 
+  /// Coupons the admin shows to buyers.
+  static Future<List<Map>> publicCoupons() async {
+    final r = await _get('${_b}coupons-public', toastOnError: false);
+    return (r?['coupons'] as List?)?.whereType<Map>().toList() ?? [];
+  }
+
   // ------------------------------------------------------------ verification + profile
   static Future<Map<String, dynamic>?> verifyInfo() => _get('${_b}verify-info');
 

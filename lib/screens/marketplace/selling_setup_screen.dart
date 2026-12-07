@@ -29,6 +29,7 @@ class _SellingSetupScreenState extends State<SellingSetupScreen> {
   bool payCod = false;
   int mode = 1;
   Set<String> countries = {};
+  final TextEditingController freeOver = TextEditingController();
 
   bool get canWallet => perms['wallet'] == true;
   bool get canCod => perms['cod'] == true;
@@ -50,6 +51,8 @@ class _SellingSetupScreenState extends State<SellingSetupScreen> {
       payCod = mpInt(s['pay_cod']) == 1;
       mode = mpInt(s['sell_mode']) == 0 ? 1 : mpInt(s['sell_mode']);
       countries = ((s['countries'] as List?) ?? []).map((e) => '$e').toSet();
+      final fo = mpNum(s['free_over']);
+      freeOver.text = fo > 0 ? '${fo == fo.roundToDouble() ? fo.toInt() : fo}' : '';
     } else {
       final sc = r['seller'] is Map ? (r['seller'] as Map)['country'] : null;
       country = (sc == null || '$sc'.isEmpty) ? null : '$sc';
@@ -87,6 +90,7 @@ class _SellingSetupScreenState extends State<SellingSetupScreen> {
       'pay_cod': payCod ? 1 : 0,
       'sell_mode': mode,
       'countries': countries.toList(),
+      'free_over': freeOver.text.trim(),
     });
     if (!mounted) return;
     setState(() => saving = false);
@@ -227,6 +231,13 @@ class _SellingSetupScreenState extends State<SellingSetupScreen> {
                 if (r != null) setState(() => countries = r.toSet());
               }, outlined: true),
             ],
+          ])),
+          _title('Free delivery offer', 'Delivery becomes free when a buyer\'s order from you reaches this amount. Leave blank for no offer.'),
+          mpCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            mpField(freeOver, 'Free delivery on orders of (\$) or more', type: const TextInputType.numberWithOptions(decimal: true), hint: 'e.g. 50'),
+            const Text('Buyers see the offer on your products and at checkout. It encourages bigger orders.',
+                style: TextStyle(color: Colors.grey, fontSize: 12.5)),
           ])),
           const SizedBox(height: 4),
           mpButton(saving ? 'Saving…' : 'Save selling setup', saving ? null : save),

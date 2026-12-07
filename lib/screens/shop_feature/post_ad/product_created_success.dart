@@ -40,7 +40,8 @@ class _ProductCreatedSuccessState extends State<ProductCreatedSuccess> {
         'ad_id': widget.productId,
         'options': d['options'],
         'variants': d['variants'],
-        'default_key': d['default_key'] ?? ''
+        'default_key': d['default_key'] ?? '',
+        'size_guide': d['size_guide'] ?? ''
       });
       if (res == null) {
         AppUtil.showToast(

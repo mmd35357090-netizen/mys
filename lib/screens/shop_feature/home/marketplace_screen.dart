@@ -4,6 +4,7 @@ import 'package:foap/screens/marketplace/my_orders.dart';
 import 'package:foap/screens/marketplace/seller_hub.dart';
 import 'package:foap/screens/marketplace/cart_screen.dart';
 import 'package:foap/screens/marketplace/ecom_widgets.dart';
+import 'package:foap/screens/marketplace/mp_widgets.dart';
 import 'package:foap/api_handler/apis/ecom_api.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
 import '../../../model/shop_model/ad_model.dart';
@@ -28,6 +29,7 @@ class _MarketplaceState extends State<Marketplace> {
   String _sort = 'new'; // new | low | high
   bool _shopOnly = false;
   bool _inStock = false;
+  List<Map> _coupons = [];
 
   @override
   void initState() {
@@ -35,7 +37,12 @@ class _MarketplaceState extends State<Marketplace> {
     shopController.getCategories(() {});
     shopController.loadAds(() {});
     EcomApi.refreshCartCount();
+    EcomApi.publicCoupons().then((l) {
+      if (mounted && l.isNotEmpty) setState(() => _coupons = l);
+    });
   }
+
+  bool _hasCoupon(AdModel a) => a.isShopProduct && _coupons.any((c) => mpInt(c['seller_id']) == 0 || mpInt(c['seller_id']) == a.sellerId);
 
   double _price(AdModel a) {
     final double d = a.isDeal == 1 && a.dealPrice != null
@@ -124,6 +131,7 @@ class _MarketplaceState extends State<Marketplace> {
                       itemCount: items.length,
                       itemBuilder: (ctx, i) => _ProductCard(
                         ad: items[i],
+                        coupon: _hasCoupon(items[i]),
                         onFav: () => shopController.favUnfavAd(items[i]),
                       ),
                     );
@@ -296,7 +304,8 @@ class _MarketplaceState extends State<Marketplace> {
 class _ProductCard extends StatefulWidget {
   final AdModel ad;
   final VoidCallback onFav;
-  const _ProductCard({required this.ad, required this.onFav});
+  final bool coupon;
+  const _ProductCard({required this.ad, required this.onFav, this.coupon = false});
 
   @override
   State<_ProductCard> createState() => _ProductCardState();
@@ -348,6 +357,7 @@ class _ProductCardState extends State<_ProductCard> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if (off > 0) _tag('-$off%', Colors.red),
                   if (a.freeDelivery && canBuy) _tag('Free delivery', Colors.green),
+                  if (widget.coupon && canBuy) _tag('Coupon', Colors.pink),
                   if (a.bestSeller) _tag('Best seller', Colors.purple) else if (a.isNew) _tag('New', Colors.blue),
                   if (a.featured == 1) _tag('Featured', Colors.amber, dark: true),
                   if (sold || out) _tag(sold ? 'Sold' : 'Out of stock', Colors.black87),
