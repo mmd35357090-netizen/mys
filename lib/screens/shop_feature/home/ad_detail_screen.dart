@@ -139,6 +139,7 @@ class AdDetailState extends State<AdDetailScreen> {
           Future.delayed(const Duration(milliseconds: 900), () {
             try {
               _chatDetailController.sendTextMessage(messageText: text, mode: ChatMessageActionMode.none, room: room);
+              EcomApi.adsTrack('chat', adId: a.id ?? 0);
             } catch (_) {}
           });
         });

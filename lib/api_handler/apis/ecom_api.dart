@@ -198,6 +198,39 @@ class EcomApi {
   static Future<Map<String, dynamic>?> deliveryDelete(int id) =>
       _post('${_b}delivery-delete', {'id': id});
 
+  // ------------------------------------------------------------ ads manager
+  static Future<Map<String, dynamic>?> adsCampaigns({bool toast = true}) => _get('${_b}ads-campaigns', toastOnError: toast);
+
+  static Future<Map<String, dynamic>?> adsCampaign(int id, {bool toast = true}) => _get('${_b}ads-campaign?id=$id', toastOnError: toast);
+
+  static Future<Map<String, dynamic>?> adsCreate(Map param) => _post('${_b}ads-create', param);
+
+  static Future<Map<String, dynamic>?> adsUpdate(Map param) => _post('${_b}ads-update', param, loader: false);
+
+  /// Sponsored products (normal product format, with campaign_id). Never blocks or toasts.
+  static Future<List<AdModel>> adsSponsored({int? categoryId, String? q, int limit = 4}) async {
+    try {
+      final qs = StringBuffer('${_b}ads-sponsored?expand=user.subscriptionPlanUser,facility&limit=$limit');
+      if (categoryId != null && categoryId > 0) qs.write('&category_id=$categoryId');
+      if (q != null && q.trim().isNotEmpty) qs.write('&q=${Uri.encodeQueryComponent(q.trim())}');
+      final r = await _get(qs.toString(), toastOnError: false);
+      final l = r?['items'];
+      if (l is! List) return <AdModel>[];
+      return l.whereType<Map>().map((x) => AdModel.fromJson(Map<String, dynamic>.from(x))).toList();
+    } catch (_) {
+      return <AdModel>[];
+    }
+  }
+
+  /// Fire and forget: 'imp' and 'click' need the campaign id, 'chat' needs the product id.
+  static void adsTrack(String type, {int campaignId = 0, int adId = 0}) {
+    _post('${_b}ads-track', {
+      'events': [
+        {'t': type, 'c': campaignId, 'ad_id': adId}
+      ]
+    }, loader: false, toast: false);
+  }
+
   /// Seller order step: confirm | pack | ship | out | deliver | cancel
   static Future<Map<String, dynamic>?> orderAction(int orderId, String action,
           {Map<String, dynamic>? extra}) =>

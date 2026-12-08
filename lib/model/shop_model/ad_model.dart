@@ -36,6 +36,7 @@ class AdModel {
   double deliveryFeeInside = 0;
   double deliveryFeeOutside = 0;
   int soldCount = 0; // finished orders (quantity)
+  int campaignId = 0; // > 0 when this product is shown as Sponsored
   int? dealEnd; // deal end, epoch seconds
   double? priceMin; // cheapest in-stock variant (variable products)
   double? priceMax; // dearest in-stock variant
@@ -119,6 +120,7 @@ class AdModel {
           double.tryParse('${json["delivery_fee_outside"] ?? 0}') ?? 0
       ..allowWallet = '${json["allow_wallet"] ?? 1}' != '0'
       ..allowCod = '${json["allow_cod"] ?? 1}' != '0'
+      ..campaignId = int.tryParse('${json["campaign_id"] ?? 0}') ?? 0
       ..isShopProduct = '${json["is_shop_product"] ?? 0}' == '1'
       ..ratingAvg = double.tryParse('${json["rating_avg"] ?? 0}') ?? 0
       ..ratingCount = int.tryParse('${json["rating_count"] ?? 0}') ?? 0

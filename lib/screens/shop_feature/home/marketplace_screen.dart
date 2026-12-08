@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:foap/helper/imports/common_import.dart';
 import 'package:foap/screens/marketplace/checkout_screen.dart';
 import 'package:foap/screens/marketplace/my_orders.dart';
@@ -30,10 +31,34 @@ class _MarketplaceState extends State<Marketplace> {
   bool _shopOnly = false;
   bool _inStock = false;
   List<Map> _coupons = [];
+  List<AdModel> _sponsored = []; // paid campaigns, shown inside the grid with a Sponsored tag
+  String _spKey = '';
+  int _spAt = 0;
+  Worker? _spWorker;
+
+  /// Loads the sponsored products for the category / search that is open now.
+  Future<void> _syncSponsored({bool force = false}) async {
+    final key = '${shopController.model.categoryId}|${shopController.model.title}';
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (!force && key == _spKey && now - _spAt < 60000) return;
+    _spKey = key;
+    _spAt = now;
+    final l = await EcomApi.adsSponsored(categoryId: shopController.model.categoryId, q: shopController.model.title);
+    if (mounted) setState(() => _sponsored = l);
+  }
+
+  @override
+  void dispose() {
+    _spWorker?.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+    _sentImp.clear();
+    _spWorker = ever(shopController.ads, (_) => _syncSponsored());
+    _syncSponsored(force: true);
     shopController.getCategories(() {});
     shopController.loadAds(() {});
     EcomApi.refreshCartCount();
@@ -61,6 +86,17 @@ class _MarketplaceState extends State<Marketplace> {
       list.sort((a, b) => _price(a).compareTo(_price(b)));
     } else if (_sort == 'high') {
       list.sort((a, b) => _price(b).compareTo(_price(a)));
+    }
+    if (_sponsored.isNotEmpty) {
+      // a sponsored product appears once (not also as a normal card), then one every 6 products
+      final ids = _sponsored.map((s) => s.id).toSet();
+      list = list.where((a) => !ids.contains(a.id)).toList();
+      // inside a category or a search the sponsored products go to the very top, otherwise one every 6 products
+      final focused = shopController.model.categoryId != null || (shopController.model.title ?? '').trim().isNotEmpty;
+      for (int k = 0; k < _sponsored.length; k++) {
+        final at = focused ? k : 1 + k * 6;
+        list.insert(at > list.length ? list.length : at, _sponsored[k]);
+      }
     }
     return list;
   }
@@ -129,11 +165,16 @@ class _MarketplaceState extends State<Marketplace> {
                               mainAxisSpacing: 14,
                               crossAxisSpacing: 12),
                       itemCount: items.length,
-                      itemBuilder: (ctx, i) => _ProductCard(
-                        ad: items[i],
-                        coupon: _hasCoupon(items[i]),
-                        onFav: () => shopController.favUnfavAd(items[i]),
-                      ),
+                      itemBuilder: (ctx, i) {
+                        final card = _ProductCard(
+                          ad: items[i],
+                          coupon: _hasCoupon(items[i]),
+                          onFav: () => shopController.favUnfavAd(items[i]),
+                        );
+                        return items[i].campaignId > 0
+                            ? _ImpressionTracker(key: ValueKey('sp${items[i].campaignId}'), campaignId: items[i].campaignId, child: card)
+                            : card;
+                      },
                     );
                   }),
                   const SizedBox(height: 40),
@@ -301,6 +342,43 @@ class _MarketplaceState extends State<Marketplace> {
   }
 }
 
+/// Impressions already counted while this shop screen is open.
+final Set<int> _sentImp = <int>{};
+
+/// Counts one impression when a sponsored card stays on screen for a second.
+class _ImpressionTracker extends StatefulWidget {
+  final int campaignId;
+  final Widget child;
+  const _ImpressionTracker({super.key, required this.campaignId, required this.child});
+
+  @override
+  State<_ImpressionTracker> createState() => _ImpressionTrackerState();
+}
+
+class _ImpressionTrackerState extends State<_ImpressionTracker> {
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_sentImp.contains(widget.campaignId)) {
+      _t = Timer(const Duration(seconds: 1), () {
+        _sentImp.add(widget.campaignId);
+        EcomApi.adsTrack('imp', campaignId: widget.campaignId);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 class _ProductCard extends StatefulWidget {
   final AdModel ad;
   final VoidCallback onFav;
@@ -312,6 +390,11 @@ class _ProductCard extends StatefulWidget {
 }
 
 class _ProductCardState extends State<_ProductCard> {
+  /// A tap on a sponsored card is a click for its campaign.
+  void _clk() {
+    if (widget.ad.campaignId > 0) EcomApi.adsTrack('click', campaignId: widget.ad.campaignId);
+  }
+
   @override
   Widget build(BuildContext context) {
     final AdModel a = widget.ad;
@@ -325,7 +408,10 @@ class _ProductCardState extends State<_ProductCard> {
     final Color theme = AppColorConstants.themeColor;
 
     return GestureDetector(
-      onTap: () => Get.to(() => AdDetailScreen(a)),
+      onTap: () {
+        _clk();
+        Get.to(() => AdDetailScreen(a));
+      },
       child: Container(
         decoration: BoxDecoration(
           color: AppColorConstants.cardColor,
@@ -355,6 +441,7 @@ class _ProductCardState extends State<_ProductCard> {
                 top: 8,
                 left: 8,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (a.campaignId > 0) _tag('Sponsored', Colors.blueGrey),
                   if (off > 0) _tag('-$off%', Colors.red),
                   if (a.freeDelivery && canBuy) _tag('Free delivery', Colors.green),
                   if (widget.coupon && canBuy) _tag('Coupon', Colors.pink),
@@ -477,9 +564,10 @@ class _ProductCardState extends State<_ProductCard> {
                       child: ElevatedButton(
                         onPressed: !canBuy
                             ? null
-                            : () => a.isShopProduct
-                                ? Get.to(() => CheckoutScreen(a))
-                                : Get.to(() => AdDetailScreen(a)),
+                            : () {
+                                _clk();
+                                a.isShopProduct ? Get.to(() => CheckoutScreen(a)) : Get.to(() => AdDetailScreen(a));
+                              },
                         style: ElevatedButton.styleFrom(
                             padding: EdgeInsets.zero,
                             backgroundColor: theme,
