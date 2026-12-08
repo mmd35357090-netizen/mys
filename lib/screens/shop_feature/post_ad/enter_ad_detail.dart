@@ -22,6 +22,15 @@ class EnterAdDetailState extends State<EnterAdDetail> {
   TextEditingController price = TextEditingController();
   TextEditingController stock = TextEditingController();
   bool isVariable = false;
+  bool editHasVariants = false;
+
+  Future<void> _checkEditVariants() async {
+    try {
+      final r = await EcomApi.variants(widget.adModel.id ?? 0);
+      final l = (r?['variants'] as List?) ?? [];
+      if (mounted && l.isNotEmpty) setState(() => editHasVariants = true);
+    } catch (_) {}
+  }
   bool permsLoaded = false;
   bool canWallet = true;
   bool canCod = true;
@@ -77,6 +86,7 @@ class EnterAdDetailState extends State<EnterAdDetail> {
     super.initState();
     fillForm();
     _loadPerms();
+    if (isEdit) _checkEditVariants();
   }
 
   void fillForm() {
@@ -251,7 +261,12 @@ class EnterAdDetailState extends State<EnterAdDetail> {
                   ),
                   const SizedBox(height: 14),
                 ],
-                if (!isVariable)
+                if (isEdit && editHasVariants)
+                  const Padding(
+                      padding: EdgeInsets.only(bottom: 4),
+                      child: Text('Stock is set for each colour / size. Use "Manage colour / size variants" below to change it.',
+                          style: TextStyle(fontSize: 13, color: Colors.grey)))
+                else if (!isVariable)
                   numberField(stock, 'Quantity in stock', '1', (v) {
                     widget.adModel.stock = int.tryParse(v) ?? 0;
                   })
@@ -348,7 +363,7 @@ class EnterAdDetailState extends State<EnterAdDetail> {
       AppUtil.showToast(message: enterPriceString, isSuccess: false);
     } else if ((double.tryParse(widget.adModel.price ?? '') ?? 0) <= 0) {
       AppUtil.showToast(message: 'Enter a price above 0', isSuccess: false);
-    } else if (widget.adModel.stock < 1) {
+    } else if (!(isEdit && editHasVariants) && widget.adModel.stock < 1) {
       AppUtil.showToast(
           message: 'Stock must be at least 1', isSuccess: false);
     } else if (!widget.adModel.allowWallet && !widget.adModel.allowCod) {

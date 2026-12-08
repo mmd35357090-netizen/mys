@@ -71,6 +71,79 @@ class AdDetailState extends State<AdDetailScreen> {
     _preselectDefault();
   }
 
+  /// Buyer asks the seller about this product: the first chat message carries the product name, price and number,
+  /// so the seller knows which product the buyer is asking about.
+  Future<void> _askSeller(dynamic u) async {
+    final a = widget.adModel;
+    final sv = _selVariant;
+    final price = sv != null ? '\$${mpNum(sv['price']).toStringAsFixed(2)}' : (a.hasRange ? a.priceRangeString : a.finalPriceString);
+    final opt = sv != null ? ' (${sv['label']})' : '';
+    final c = TextEditingController(text: 'Hi, is this still available?');
+    final img = a.images.isNotEmpty ? a.images.first : '';
+    final go = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        builder: (sheet) => Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(sheet).viewInsets.bottom),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Message the seller', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              const Text('The seller will see this product with your message.', style: TextStyle(color: Colors.grey, fontSize: 13)),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: _theme.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(12)),
+                child: Row(children: [
+                  ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: SizedBox(
+                          width: 56,
+                          height: 56,
+                          child: img.isEmpty ? const Icon(Icons.image_outlined) : CachedNetworkImage(imageUrl: img, fit: BoxFit.cover))),
+                  const SizedBox(width: 10),
+                  Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${a.title ?? ''}$opt', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(price, style: TextStyle(color: _theme, fontWeight: FontWeight.w800)),
+                  ])),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              Wrap(spacing: 8, runSpacing: 6, children: [
+                for (final t in ['Is this still available?', 'Can you give a discount?', 'How soon can you deliver?'])
+                  ActionChip(label: Text(t, style: const TextStyle(fontSize: 12)), onPressed: () => c.text = t),
+              ]),
+              const SizedBox(height: 8),
+              TextField(
+                  controller: c,
+                  minLines: 2,
+                  maxLines: 4,
+                  maxLength: 300,
+                  decoration: InputDecoration(border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), hintText: 'Write your message')),
+              const SizedBox(height: 4),
+              SizedBox(
+                  width: double.infinity,
+                  height: 46,
+                  child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(backgroundColor: _theme, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                      onPressed: () => Navigator.of(sheet).pop(true),
+                      child: const Text('Send & open chat', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)))),
+            ])));
+    if (go != true) return;
+    final text = '\u{1F4E6} ${a.title ?? 'Product'}$opt \u2022 $price\nProduct #${a.id}\n\n${c.text.trim()}';
+    _chatDetailController.getChatRoomWithUser(
+        userId: u.id,
+        callback: (room) {
+          Get.to(() => ChatDetail(chatRoom: room));
+          Future.delayed(const Duration(milliseconds: 900), () {
+            try {
+              _chatDetailController.sendTextMessage(messageText: text, mode: ChatMessageActionMode.none, room: room);
+            } catch (_) {}
+          });
+        });
+  }
+
   Future<void> _loadCoupons() async {
     if (!widget.adModel.isShopProduct) return;
     final l = await EcomApi.publicCoupons();
@@ -535,7 +608,7 @@ class AdDetailState extends State<AdDetailScreen> {
         ])),
         if (u != null)
           IconButton(
-              onPressed: () => _chatDetailController.getChatRoomWithUser(
+              onPressed: () => a.isShopProduct ? _askSeller(u) : _chatDetailController.getChatRoomWithUser(
                   userId: u.id, callback: (room) => Get.to(() => ChatDetail(chatRoom: room))),
               icon: Icon(Icons.chat_bubble_outline, color: _theme)),
       ]),
