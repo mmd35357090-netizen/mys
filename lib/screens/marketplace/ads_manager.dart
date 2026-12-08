@@ -45,7 +45,8 @@ String _rateText(Map rates, int goal) {
 
 String _money4(dynamic v) {
   final n = mpNum(v);
-  return '\$${n < 0.1 ? n.toStringAsFixed(3) : n.toStringAsFixed(2)}';
+  final two = n.toStringAsFixed(2);
+  return '\$${(double.tryParse(two) ?? 0) == n ? two : n.toStringAsFixed(3)}';
 }
 
 String _cost(dynamic v) {
@@ -135,8 +136,24 @@ class _AdsManagerScreenState extends State<AdsManagerScreen> {
   }
 
   Future<void> _open(Widget page) async {
-    await Get.to(() => page);
+    try {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    } catch (e) {
+      AppUtil.showToast(message: 'Could not open: $e', isSuccess: false);
+    }
     _load(silent: true);
+  }
+
+  void _new(Map d, Map rates, bool enabled, bool sellerOk) {
+    if (!enabled) {
+      AppUtil.showToast(message: 'Ads are switched off right now.', isSuccess: false);
+      return;
+    }
+    if (!sellerOk) {
+      AppUtil.showToast(message: 'Only approved sellers with an active plan can run ads.', isSuccess: false);
+      return;
+    }
+    _open(CampaignCreateScreen(rates: rates, balance: mpNum(d['balance']), credit: mpNum(d['credit'])));
   }
 
   Widget _stat(String t, String v) => Expanded(
@@ -230,7 +247,7 @@ class _AdsManagerScreenState extends State<AdsManagerScreen> {
               _stat('Orders', _count(mpInt(sum['orders']))),
             ]),
           ])),
-          mpButton('New campaign', enabled && sellerOk ? () => _open(CampaignCreateScreen(rates: rates, balance: mpNum(d['balance']), credit: mpNum(d['credit']))) : null),
+          mpButton('New campaign', () => _new(d, rates, enabled, sellerOk)),
           const SizedBox(height: 16),
           if (items.isEmpty)
             mpCard(
@@ -302,17 +319,19 @@ class _CampaignCreateScreenState extends State<CampaignCreateScreen> {
 
   Future<void> _loadProducts() async {
     final all = <AdModel>[];
-    for (int page = 1; page <= 5; page++) {
-      bool more = false;
-      await ShopApi.searchShopMyAds(
-          page: page,
-          status: 10,
-          resultCallback: (list, meta) {
-            all.addAll(list);
-            more = meta.currentPage < meta.pageCount;
-          });
-      if (!more) break;
-    }
+    try {
+      for (int page = 1; page <= 5; page++) {
+        bool more = false;
+        await ShopApi.searchShopMyAds(
+            page: page,
+            status: 10,
+            resultCallback: (list, meta) {
+              all.addAll(list);
+              more = meta.currentPage < meta.pageCount;
+            });
+        if (!more) break;
+      }
+    } catch (_) {}
     if (!mounted) return;
     setState(() {
       products = all.where((a) => a.isShopProduct && a.stock > 0).toList();
