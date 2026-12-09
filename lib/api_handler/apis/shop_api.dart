@@ -13,7 +13,7 @@ class ShopApi {
       //update post
       var url = '${NetworkConstantsUtil.updateAd}${ad.id}';
       Loader.show();
-      await ApiWrapper().putApi(url: url, param: ad.toJson()).then((response) {
+      await ApiWrapper().putApi(url: url, param: ad.toJson()).catchError((e) => null).then((response) {
         Loader.dismiss();
         if (response?.success == true) {
           successCallback(ad.id!);
@@ -21,6 +21,10 @@ class ShopApi {
             AppUtil.showToast(
                 message: listingUpdatedSuccessfully.tr, isSuccess: true);
           });
+        } else {
+          // the save used to fail without any message
+          final m = (response?.message ?? '').trim();
+          AppUtil.showToast(message: m.isNotEmpty ? m : 'Could not save the product. Please try again.', isSuccess: false);
         }
       });
     } else {

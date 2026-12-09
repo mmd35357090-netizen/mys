@@ -2,7 +2,7 @@ import 'package:foap/helper/imports/common_import.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../model/shop_model/ad_model.dart';
 import 'package:foap/controllers/shop/shop_controller.dart';
-import 'contact_detail.dart';
+import 'product_preview.dart';
 
 class UploadProductImages extends StatefulWidget {
   final AdModel? adModel;
@@ -217,9 +217,10 @@ class _UploadProductImagesState extends State<UploadProductImages> {
       AppUtil.showToast(message: pleaseUploadImageString.tr, isSuccess: false);
       return;
     }
+    final urls = List<String>.from(images); // full addresses, for the preview
     final names = images.map((e) => e.split('/').last).toList();
     widget.adModel?.images = names;
 
-    Get.to(() => ContactDetail(adModel: widget.adModel!));
+    Get.to(() => ProductPreview(adModel: widget.adModel!, imageUrls: urls));
   }
 }

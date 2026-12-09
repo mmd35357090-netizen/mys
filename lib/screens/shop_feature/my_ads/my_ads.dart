@@ -31,6 +31,10 @@ class _MyAdsState extends State<MyAds> {
   }
 
   void loadData() async {
+    // the first open used to load every status (deleted ones too): start on the Active tab with its filter
+    shopController.selectSegment.value = 0;
+    shopController.clearMyAds();
+    shopController.myAdsSearchModel.status = 10;
     shopController.refreshMyAds(() {});
   }
 
@@ -49,7 +53,7 @@ class _MyAdsState extends State<MyAds> {
           backNavigationBar(title: myProductString.tr),
           const SizedBox(height: 12),
           Obx(() => HorizontalMenuBar(
-                menus: [activeString.tr, pendingString.tr, rejectedString.tr, expiredString.tr, soldString.tr, deletedString.tr],
+                menus: [activeString.tr, pendingString.tr, rejectedString.tr, expiredString.tr, soldString.tr],
                 selectedIndex: shopController.selectSegment.value,
                 onSegmentChange: (selectedMenu) {
                   shopController.handleSegmentChange(selectedMenu);
@@ -57,7 +61,8 @@ class _MyAdsState extends State<MyAds> {
               )),
           Expanded(
               child: Obx(() {
-            final items = shopController.myAds;
+            // a product the seller deleted is gone for good: never show it
+            final items = shopController.myAds.where((a) => a.status != 0).toList();
             if (items.isEmpty) return _empty();
             return ListView.separated(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
