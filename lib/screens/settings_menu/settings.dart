@@ -129,6 +129,38 @@ class _SettingsState extends State<Settings> {
                               '${installThisCoolAppString.tr}\n${_settingsController.setting.value!.iosAppLink ?? ''}\n ${_settingsController.setting.value!.androidAppLink ?? ''}');
                         }),
                     ]),
+                    _section('Legal', [
+                      _tile(Icons.privacy_tip_outlined, const Color(0xFF6366F1),
+                          'Privacy Policy', () {
+                        launchUrl(Uri.parse('https://connecttofriends.com/legal/privacy.html'),
+                            mode: LaunchMode.externalApplication);
+                      }),
+                      _tile(Icons.description_outlined, const Color(0xFF0EA5E9),
+                          'Terms of Service', () {
+                        launchUrl(Uri.parse('https://connecttofriends.com/legal/terms.html'),
+                            mode: LaunchMode.externalApplication);
+                      }),
+                      _tile(Icons.shield_outlined, const Color(0xFF22C55E),
+                          'Community Guidelines & Child Safety', () {
+                        launchUrl(Uri.parse('https://connecttofriends.com/legal/community.html'),
+                            mode: LaunchMode.externalApplication);
+                      }),
+                      _tile(Icons.storefront_outlined, const Color(0xFFF59E0B),
+                          'Marketplace & Seller Terms', () {
+                        launchUrl(Uri.parse('https://connecttofriends.com/legal/marketplace-terms.html'),
+                            mode: LaunchMode.externalApplication);
+                      }),
+                      _tile(Icons.assignment_return_outlined, const Color(0xFFEF4444),
+                          'Refund & Dispute Policy', () {
+                        launchUrl(Uri.parse('https://connecttofriends.com/legal/refund-policy.html'),
+                            mode: LaunchMode.externalApplication);
+                      }),
+                      _tile(Icons.person_off_outlined, const Color(0xFF64748B),
+                          'Account deletion information', () {
+                        launchUrl(Uri.parse('https://connecttofriends.com/legal/delete-account.html'),
+                            mode: LaunchMode.externalApplication);
+                      }),
+                    ]),
                     _section('', [
                       _tile(Icons.logout_rounded, const Color(0xFFEF4444),
                           logoutString.tr, () {

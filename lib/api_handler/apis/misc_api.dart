@@ -230,7 +230,7 @@ class MiscApi {
   }
 
   static getFAQ({required Function(List<FAQModel>) resultCallback}) async {
-    var url = NetworkConstantsUtil.getFAQs;
+    var url = '${NetworkConstantsUtil.getFAQs}?per-page=50';
 
     await ApiWrapper().getApi(url: url).then((result) {
       if (result?.success == true) {

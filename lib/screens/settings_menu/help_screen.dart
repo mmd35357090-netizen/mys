@@ -1,6 +1,7 @@
 import 'package:foap/screens/settings_menu/support_requests_screen.dart';
 import 'package:foap/helper/imports/common_import.dart';
 import 'help_support_contorller.dart';
+import 'support_subjects.dart';
 
 class HelpScreen extends StatefulWidget {
   const HelpScreen({super.key});
@@ -18,22 +19,29 @@ class _HelpScreenState extends State<HelpScreen> {
   final UserProfileManager _userProfileManager = Get.find();
   String subject = 'account';
 
-  static const Map<String, String> subjects = {
-    'account': 'Account & login',
-    'payment': 'Payment, wallet & coins',
-    'deposit': 'Deposit / withdraw',
-    'subscription': 'Subscription & VIP',
-    'event': 'Events & tickets',
-    'dating': 'Dating',
-    'chat_call': 'Chat & calls',
-    'content': 'Posts, reels & stories',
-    'report': 'Report a user or content',
-    'bug': 'App problem / bug',
-    'suggestion': 'Suggestion',
-    'other': 'Other',
-  };
 
   bool get _isVip => _userProfileManager.user.value?.isVIPUser == true;
+
+  @override
+  void initState() {
+    super.initState();
+    // the account details are already known: fill them in so the user only writes the message
+    final u = _userProfileManager.user.value;
+    if (u != null) {
+      nameController.text = u.name ?? '';
+      emailController.text = u.email ?? '';
+      phoneController.text = u.phone ?? '';
+    }
+  }
+
+  @override
+  void dispose() {
+    emailController.dispose();
+    nameController.dispose();
+    phoneController.dispose();
+    messageController.dispose();
+    super.dispose();
+  }
 
   Widget _subjectField() {
     return DropdownButtonFormField<String>(
@@ -48,8 +56,14 @@ class _HelpScreenState extends State<HelpScreen> {
             borderSide: BorderSide(color: AppColorConstants.disabledColor)),
       ),
       items: [
-        for (final e in subjects.entries)
-          DropdownMenuItem(value: e.key, child: Text(e.value)),
+        for (final e in kSupportSubjects.entries)
+          DropdownMenuItem(
+              value: e.key,
+              child: Row(children: [
+                Icon(supportSubjectIcon(e.key), size: 20, color: AppColorConstants.themeColor),
+                const SizedBox(width: 10),
+                Expanded(child: Text(e.value, overflow: TextOverflow.ellipsis)),
+              ])),
       ],
       onChanged: (v) => setState(() => subject = v ?? 'other'),
     );
@@ -127,6 +141,15 @@ class _HelpScreenState extends State<HelpScreen> {
                         ]),
                       ),
                     _subjectField(),
+                    if (kSupportHints[subject] != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8, left: 4),
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          const Icon(Icons.info_outline, size: 15, color: Colors.grey),
+                          const SizedBox(width: 6),
+                          Expanded(child: Text(kSupportHints[subject]!, style: const TextStyle(fontSize: 12.5, color: Colors.grey))),
+                        ]),
+                      ),
                     SizedBox(
                       height: Get.height * 0.025,
                     ),
@@ -173,17 +196,25 @@ class _HelpScreenState extends State<HelpScreen> {
   Widget _submitBtn() {
     return AppThemeButton(
       onPress: () {
+        if (nameController.text.trim().isEmpty ||
+            emailController.text.trim().isEmpty ||
+            phoneController.text.trim().isEmpty ||
+            messageController.text.trim().isEmpty) {
+          // nothing is cleared when something is missing
+          AppUtil.showToast(message: fillFormString.tr, isSuccess: false);
+          return;
+        }
         helpSupportContorller.submitSupportRequest(
-            name: nameController.text,
-            email: emailController.text,
-            phone: phoneController.text,
+            name: nameController.text.trim(),
+            email: emailController.text.trim(),
+            phone: phoneController.text.trim(),
             subject: subject,
-            message: messageController.text);
-
-        nameController.text = '';
-        emailController.text = '';
-        phoneController.text = '';
+            message: messageController.text.trim());
         messageController.text = '';
+        // show the new request in the list, the way the user will follow it
+        Future.delayed(const Duration(milliseconds: 600), () {
+          if (mounted) Get.off(() => const SupportRequestsScreen());
+        });
       },
       text: submitString.tr,
     );
