@@ -84,6 +84,110 @@ jobs:
         if: ${{ inputs.build_type == 'bundle' }}
         run: flutter build appbundle --release
 
+      # ==============================
+      # 16 KB page size check (read only, never fails the build)
+      # Shows which native libraries are not ready for Android 15+ 16 KB devices.
+      # The result is printed in the log and in the run summary.
+      # ==============================
+      - name: Check 16 KB page size
+        if: ${{ inputs.build_type == 'release' || inputs.build_type == 'bundle' }}
+        continue-on-error: true
+        run: |
+          if [ "${{ inputs.build_type }}" = "bundle" ]; then
+            F=build/app/outputs/bundle/release/app-release.aab
+          else
+            F=build/app/outputs/flutter-apk/app-release.apk
+          fi
+          if [ ! -f "$F" ]; then
+            echo "build file not found: $F"
+            exit 0
+          fi
+          cat > "$RUNNER_TEMP/check16k.py" <<'PYEOF'
+          #!/usr/bin/env python3
+          """Checks an .apk or .aab (or a folder) for native libraries that are NOT ready for 16 KB page size devices.
+          Usage:  python3 check16k.py app-release.aab
+          Reads only the files you give it; changes nothing."""
+          import sys, os, struct, zipfile, io
+
+          def elf_info(data):
+              """returns (arch, min_load_alignment) or None when it is not a 64-bit/32-bit little-endian ELF"""
+              if data[:4] != b'\x7fELF':
+                  return None
+              cls, endian = data[4], data[5]
+              if endian != 1:
+                  return None
+              if cls == 2:
+                  phoff, = struct.unpack_from('<Q', data, 0x20)
+                  phentsize, phnum = struct.unpack_from('<HH', data, 0x36)
+                  mach, = struct.unpack_from('<H', data, 0x12)
+                  fmt_off, align_off = 0x30, 0x30
+              elif cls == 1:
+                  phoff, = struct.unpack_from('<I', data, 0x1C)
+                  phentsize, phnum = struct.unpack_from('<HH', data, 0x2A)
+                  mach, = struct.unpack_from('<H', data, 0x12)
+              else:
+                  return None
+              aligns = []
+              for i in range(phnum):
+                  o = phoff + i * phentsize
+                  ptype, = struct.unpack_from('<I', data, o)
+                  if ptype != 1:  # PT_LOAD
+                      continue
+                  if cls == 2:
+                      align, = struct.unpack_from('<Q', data, o + 0x30)
+                  else:
+                      align, = struct.unpack_from('<I', data, o + 0x1C)
+                  aligns.append(align)
+              arch = {183: 'arm64-v8a', 40: 'armeabi-v7a', 62: 'x86_64', 3: 'x86'}.get(mach, str(mach))
+              return arch, (min(aligns) if aligns else 0)
+
+          def scan_zip(path):
+              bad, ok = [], 0
+              with zipfile.ZipFile(path) as z:
+                  for n in z.namelist():
+                      if not n.endswith('.so'):
+                          continue
+                      if '/arm64-v8a/' not in n and '/x86_64/' not in n:
+                          continue  # only 64-bit libraries have the 16 KB rule
+                      info = elf_info(z.read(n))
+                      if info is None:
+                          continue
+                      if info[1] >= 16384:
+                          ok += 1
+                      else:
+                          bad.append((n, info[1]))
+              return bad, ok
+
+          def scan_dir(path):
+              bad, ok = [], 0
+              for r, _, fs in os.walk(path):
+                  for f in fs:
+                      if f.endswith('.so'):
+                          p = os.path.join(r, f)
+                          info = elf_info(open(p, 'rb').read())
+                          if info and info[0] in ('arm64-v8a', 'x86_64'):
+                              if info[1] >= 16384:
+                                  ok += 1
+                              else:
+                                  bad.append((p, info[1]))
+              return bad, ok
+
+          if __name__ == '__main__':
+              if len(sys.argv) != 2:
+                  print(__doc__); sys.exit(2)
+              t = sys.argv[1]
+              bad, ok = scan_dir(t) if os.path.isdir(t) else scan_zip(t)
+              print('ready for 16 KB : %d libraries' % ok)
+              print('NOT ready       : %d libraries' % len(bad))
+              for n, a in sorted(bad):
+                  print('  %-90s alignment %d' % (n, a))
+              sys.exit(1 if bad else 0)
+          PYEOF
+          echo "### 16 KB page size check ($F)" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          python3 "$RUNNER_TEMP/check16k.py" "$F" | tee -a "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
       # Upload Debug APKs
       - name: Upload Debug APKs
         if: ${{ inputs.build_type == 'debug' }}
@@ -116,3 +220,4 @@ jobs:
         run: |
           rm -f android/key/upload-keystore.jks
           rm -f android/key.properties
+          
