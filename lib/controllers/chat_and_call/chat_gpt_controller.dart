@@ -1,75 +1,99 @@
-import 'dart:convert';
+import 'package:foap/api_handler/api_wrapper.dart';
 import 'package:get/get.dart';
-import 'package:http/http.dart' as http;
-import '../../screens/settings_menu/settings_controller.dart';
 
 class ChatGPTMessage {
   String content;
   bool isSent;
+  bool isError;
 
-  ChatGPTMessage({required this.content, required this.isSent});
+  ChatGPTMessage(
+      {required this.content, required this.isSent, this.isError = false});
 }
 
-class ChatGPTApiResponse {
-  bool? success;
-  dynamic data;
-  String? message;
-  dynamic usage;
-
-  ChatGPTApiResponse();
-
-  factory ChatGPTApiResponse.fromJson(dynamic json) {
-    ChatGPTApiResponse model = ChatGPTApiResponse();
-    model.success = json['status'] == 200;
-    model.data = json['choices'];
-    model.message = json['message'];
-    model.usage = json['usage'];
-
-    return model;
-  }
-}
-
+/// Talks to our own server (shop-extra/ai-ask). The AI key never reaches the phone.
 class ChatGPTController extends GetxController {
-  final SettingsController _settingsController = Get.find();
   RxList<ChatGPTMessage> messages = <ChatGPTMessage>[].obs;
-  final JsonDecoder _decoder = const JsonDecoder();
+  RxBool busy = false.obs;
+  RxInt remaining = (-1).obs; // -1 = unknown yet
+  RxInt limit = 0.obs;
+  RxBool disabled = false.obs;
 
-  sendMessage(String messageText) {
-    ChatGPTMessage message =
-        ChatGPTMessage(content: messageText, isSent: true);
+  @override
+  void onInit() {
+    super.onInit();
+    loadStatus();
+  }
 
-    messages.add(message);
-    var param = json.encode({
-      "model": "gpt-4o",
-      "messages": [
-        {"role": "user", "content": messageText}
-      ],
-      'max_tokens': 2000,
-      'top_p': 1,
-      'frequency_penalty': 0.0,
-      'presence_penalty': 0.0,
-    });
-
-    return http.post(
-        Uri.parse('https://api.openai.com/v1/chat/completions'),
-        body: param,
-        headers: {
-          "Authorization":
-              "Bearer ${_settingsController.setting.value!.chatGPTKey}",
-          'Content-Type': 'application/json'
-        }).then((http.Response response) async {
-      dynamic data = _decoder.convert(utf8.decode(response.bodyBytes));
-      if (data['status'] == 401 && data['data'] == null) {
-      } else {
-        ChatGPTApiResponse response = ChatGPTApiResponse.fromJson(data);
-        ChatGPTMessage message = ChatGPTMessage(
-            content: response.data[0]['message']['content'],
-            isSent: false);
-        messages.add(message);
-
-        return;
+  Future<void> loadStatus() async {
+    try {
+      final r = await ApiWrapper().getApi(url: 'shop-extra/ai-status');
+      if (r?.success == true && r!.data is Map) {
+        final d = Map<String, dynamic>.from(r.data);
+        remaining.value = int.tryParse('${d['remaining']}') ?? -1;
+        limit.value = int.tryParse('${d['limit']}') ?? 0;
+        disabled.value = d['enabled'] == false;
       }
-      return null;
-    });
+    } catch (_) {}
+  }
+
+  List<Map<String, String>> _history() {
+    final ok = messages.where((m) => !m.isError).toList();
+    final tail = ok.length > 6 ? ok.sublist(ok.length - 6) : ok;
+    return tail
+        .map((m) => {'role': m.isSent ? 'user' : 'assistant', 'content': m.content})
+        .toList();
+  }
+
+  Future<void> sendMessage(String text) async {
+    final t = text.trim();
+    if (t.isEmpty || busy.value) return;
+    final history = _history();
+    messages.add(ChatGPTMessage(content: t, isSent: true));
+    busy.value = true;
+    try {
+      final r = await ApiWrapper().postApi(
+          url: 'shop-extra/ai-ask', param: {'message': t, 'history': history});
+      if (r?.success == true && r!.data is Map) {
+        final d = Map<String, dynamic>.from(r.data);
+        if (d['remaining'] != null) {
+          remaining.value = int.tryParse('${d['remaining']}') ?? remaining.value;
+        }
+        if (d['limit'] != null) limit.value = int.tryParse('${d['limit']}') ?? limit.value;
+        if (d['ok'] == true) {
+          messages.add(ChatGPTMessage(content: '${d['reply']}', isSent: false));
+        } else {
+          if (d['code'] == 'disabled') disabled.value = true;
+          messages.add(ChatGPTMessage(
+              content: '${d['note'] ?? 'Could not answer right now.'}',
+              isSent: false,
+              isError: true));
+        }
+      } else {
+        messages.add(ChatGPTMessage(
+            content: 'Could not reach the assistant. Please try again.',
+            isSent: false,
+            isError: true));
+      }
+    } catch (_) {
+      messages.add(ChatGPTMessage(
+          content: 'Network error. Please try again.',
+          isSent: false,
+          isError: true));
+    }
+    busy.value = false;
+  }
+
+  /// Tell the team a reply was wrong or unsafe.
+  Future<bool> report(ChatGPTMessage reply) async {
+    final i = messages.indexOf(reply);
+    final q = (i > 0 && messages[i - 1].isSent) ? messages[i - 1].content : '';
+    try {
+      final r = await ApiWrapper().postApi(
+          url: 'shop-extra/ai-report',
+          param: {'question': q, 'answer': reply.content});
+      return r?.success == true;
+    } catch (_) {
+      return false;
+    }
   }
 }

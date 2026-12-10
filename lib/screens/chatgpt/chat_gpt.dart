@@ -5,6 +5,7 @@ import 'package:focused_menu/modals.dart';
 // import 'package:lottie/lottie.dart';
 
 import '../../controllers/chat_and_call/chat_gpt_controller.dart';
+import '../settings_menu/help_screen.dart';
 
 class ChatGPT extends StatefulWidget {
   const ChatGPT({super.key}) ;
@@ -25,6 +26,17 @@ class _ChatGPTState extends State<ChatGPT> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           backNavigationBar(title: chatGPT.tr),
+          Obx(() => Container(
+                width: double.infinity,
+                color: AppColorConstants.cardColor,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: BodyMediumText(
+                  _chatGPTController.remaining.value >= 0
+                      ? 'AI can make mistakes. Free messages left today: ${_chatGPTController.remaining.value}/${_chatGPTController.limit.value}'
+                      : 'AI can make mistakes. It only explains the app and cannot see your account.',
+                  color: AppColorConstants.mainTextColor,
+                ),
+              )),
           Obx(() => Expanded(
               child: ListView.separated(
                 padding: EdgeInsets.only(
@@ -71,6 +83,18 @@ class _ChatGPTState extends State<ChatGPT> {
                             await Clipboard.setData(
                                 ClipboardData(text: message.content));
                           }),
+                      if (!message.isSent)
+                        FocusedMenuItem(
+                            backgroundColor: AppColorConstants.backgroundColor,
+                            title: BodyLargeText('Report this reply'),
+                            trailingIcon: Icon(Icons.flag_outlined,
+                                size: 18, color: AppColorConstants.iconColor),
+                            onPressed: () async {
+                              final ok = await _chatGPTController.report(message);
+                              AppUtil.showToast(
+                                  message: ok ? 'Thanks, we will review it' : 'Could not send report',
+                                  isSuccess: ok);
+                            }),
                     ],
                     onPressed: () {},
                     child: Row(
@@ -120,11 +144,15 @@ class _ChatGPTState extends State<ChatGPT> {
                 },
                 itemCount: _chatGPTController.messages.length,
               ))),
-          Obx(() => _chatGPTController.messages.isNotEmpty
-              ? _chatGPTController.messages.last.isSent
+          Obx(() => _chatGPTController.busy.value
               ? ThemeIconWidget(ThemeIcon.more)
-              .hp(DesignConstants.horizontalPadding)
-              : Container()
+                  .hp(DesignConstants.horizontalPadding)
+              : Container()),
+          Obx(() => (_chatGPTController.messages.isNotEmpty &&
+                  _chatGPTController.messages.last.isError)
+              ? TextButton(
+                  onPressed: () => Get.to(() => const HelpScreen()),
+                  child: const Text('Contact support'))
               : Container()),
           messageComposerView()
         ],
@@ -205,7 +233,7 @@ class _ChatGPTState extends State<ChatGPT> {
                           child: const Icon(Icons.send_rounded,
                               color: Colors.white, size: 18),
                         ).ripple(() {
-                          if (textField.text.isNotEmpty) {
+                          if (textField.text.trim().isNotEmpty && !_chatGPTController.busy.value) {
                             _chatGPTController.sendMessage(textField.text);
                             textField.text = '';
                           }
