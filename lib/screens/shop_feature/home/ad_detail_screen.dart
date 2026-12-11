@@ -9,6 +9,8 @@ import '../../marketplace/checkout_screen.dart';
 import '../../marketplace/ecom_widgets.dart';
 import '../../marketplace/mp_widgets.dart';
 import '../../marketplace/store_screen.dart';
+import '../../marketplace/shop_assistant_chat.dart';
+import '../../../api_handler/apis/ai_shop_api.dart';
 import '../../marketplace/cart_screen.dart';
 import '../../../api_handler/apis/ecom_api.dart';
 
@@ -629,7 +631,31 @@ class AdDetailState extends State<AdDetailScreen> {
                   icon: const Icon(Icons.person_outline),
                   label: Text(viewProfileString.tr))),
       ]),
+      if (a.isShopProduct && a.sellerId > 0) _shopAssistantButton(a, u),
     ]));
+  }
+
+  /// "Ask the shop assistant": only shown when this seller turned the assistant on.
+  Widget _shopAssistantButton(AdModel a, dynamic u) {
+    return FutureBuilder<Map<String, dynamic>?>(
+        future: AiShopApi.info(a.sellerId),
+        builder: (ctx, snap) {
+          final r = snap.data;
+          if (r == null || r['available'] != true) return const SizedBox.shrink();
+          return Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                      onPressed: () => ShopAssistantChat.open(context,
+                          sellerId: a.sellerId,
+                          adId: a.id ?? 0,
+                          shopName: '${r['name'] ?? ''}',
+                          greeting: '${r['greeting'] ?? ''}',
+                          onMessageSeller: u == null ? null : () => _askSeller(u)),
+                      icon: const Icon(Icons.smart_toy_outlined),
+                      label: const Text('Ask the shop assistant'))));
+        });
   }
 
   Widget _bottomBar() {

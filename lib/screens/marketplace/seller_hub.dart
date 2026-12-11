@@ -6,6 +6,7 @@ import 'package:foap/model/shop_model/ad_model.dart';
 import 'package:foap/screens/shop_feature/my_ads/my_ads.dart';
 import 'package:foap/screens/shop_feature/post_ad/choose_category.dart';
 import 'ads_manager.dart';
+import 'shop_assistant_screen.dart';
 import 'mp_widgets.dart';
 import 'my_orders.dart';
 import 'cart_screen.dart';
@@ -385,7 +386,7 @@ class _SellerHubState extends State<SellerHub> {
       _row2(_action(Icons.tune_outlined, 'Selling setup', () => _go(const SellingSetupScreen())),
           _action(Icons.public, 'International verification', () => _go(const VerificationScreen()), badge: d == null ? null : vBadge)),
       _row2(_action(Icons.campaign_outlined, 'Ads Manager', () => _go(const AdsManagerScreen())),
-          const Expanded(child: SizedBox())),
+          _action(Icons.smart_toy_outlined, 'Shop assistant', () => _go(const ShopAssistantScreen()))),
       ..._shopping(),
     ];
   }
