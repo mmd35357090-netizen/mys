@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/widgets.dart' show Characters, CharacterExtension;
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:foap/api_handler/api_wrapper.dart';
 import 'package:get/get.dart';
 
@@ -38,7 +38,7 @@ class ChatGPTController extends GetxController {
   void _startTyping(ChatGPTMessage m) {
     _typer?.cancel();
     final len = m.content.characters.length;
-    final step = len > 240 ? (len / 80).ceil() : 3;
+    final int step = len > 240 ? (len / 80).ceil() : 3;
     _typer = Timer.periodic(const Duration(milliseconds: 28), (t) {
       m.shown += step;
       messages.refresh();

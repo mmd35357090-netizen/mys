@@ -155,13 +155,13 @@ selectSegment(int index) {
           subHeading: podcastString.tr,
           linkType: QuickLinkType.podcast));
     }
-    if (_settingsController.setting.value!.enableReel) {
-      quickLinks.add(QuickLink(
-          icon: 'assets/explore/reel.png',
-          heading: reelString.tr,
-          subHeading: reelString.tr,
-          linkType: QuickLinkType.reel));
-    }
+    // Reels has its own big button in the bottom menu, so this place now holds the AI assistant
+    // (switched on or off from the admin panel, AI Manager)
+    quickLinks.add(QuickLink(
+        icon: 'assets/explore/chatGPT.png',
+        heading: 'AI assistant',
+        subHeading: 'Ask about the app',
+        linkType: QuickLinkType.chatGPT));
     if (_settingsController.setting.value!.enableEvents) {
       quickLinks.add(QuickLink(
           icon: 'assets/explore/event.png',
@@ -175,13 +175,6 @@ selectSegment(int index) {
           heading: datingString.tr,
           subHeading: datingString.tr,
           linkType: QuickLinkType.dating));
-    }
-    if (!_settingsController.setting.value!.enableChatGPT) {
-      quickLinks.add(QuickLink(
-          icon: 'assets/explore/chatGPT.png',
-          heading: chatGPT.tr,
-          subHeading: eventString.tr,
-          linkType: QuickLinkType.chatGPT));
     }
     if (_settingsController.setting.value!.enableFundRaising) {
       quickLinks.add(QuickLink(
@@ -280,11 +273,10 @@ void getPosts({required VoidCallback callback}) async {
     }
 
     PostApi.getPosts(
-      isFollowing: selectedSegment.value >= 2
+      isFollowing: selectedSegment.value == 2
           ? null
           : postSearchQuery.isFollowing,
       isVideo: selectedSegment.value == 2 ? 1 : null,
-      isPremium: selectedSegment.value == 3 ? 1 : null,
       isRecent: postSearchQuery.isRecent,
       page: postsDataWrapper.page,
       resultCallback: (result, metadata) {

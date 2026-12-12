@@ -2,6 +2,7 @@ import 'package:foap/screens/settings_menu/support_requests_screen.dart';
 import 'package:foap/helper/imports/common_import.dart';
 import 'help_support_contorller.dart';
 import 'support_subjects.dart';
+import '../chatgpt/chat_gpt.dart';
 
 class HelpScreen extends StatefulWidget {
   const HelpScreen({super.key});
@@ -121,6 +122,27 @@ class _HelpScreenState extends State<HelpScreen> {
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => Get.to(() => const ChatGPT()),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        margin: const EdgeInsets.only(bottom: 18),
+                        decoration: BoxDecoration(
+                          color: AppColorConstants.cardColor,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppColorConstants.themeColor.withValues(alpha: 0.6)),
+                        ),
+                        child: Row(children: [
+                          Icon(Icons.smart_toy_outlined, color: AppColorConstants.themeColor, size: 30),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                              child: Text('Ask the AI assistant first: instant answers about the app, wallet, shop and more. Still stuck? Send a message below.',
+                                  style: TextStyle(fontSize: 13.5, height: 1.35))),
+                          const Icon(Icons.chevron_right_rounded),
+                        ]),
                       ),
                     ),
                     if (_isVip)
