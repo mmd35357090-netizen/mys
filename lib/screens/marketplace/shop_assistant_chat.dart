@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:foap/helper/imports/common_import.dart';
 import 'package:foap/api_handler/apis/ai_shop_api.dart';
@@ -45,7 +46,41 @@ class _Msg {
   final bool mine;
   final bool handover;
   final Map? card;
-  _Msg(this.text, this.mine, {this.handover = false, this.card});
+  int shown; // how many characters are revealed (typing effect for assistant replies)
+  _Msg(this.text, this.mine, {this.handover = false, this.card, bool animate = false}) : shown = animate ? 0 : text.characters.length;
+  bool get done => shown >= text.characters.length;
+  String get visible => done ? text : text.characters.take(shown).toString();
+}
+
+/// three bouncing dots, like other AI chats while the answer is being prepared
+class _TypingDots extends StatefulWidget {
+  const _TypingDots();
+  @override
+  State<_TypingDots> createState() => _TypingDotsState();
+}
+
+class _TypingDotsState extends State<_TypingDots> with SingleTickerProviderStateMixin {
+  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat();
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+        animation: _a,
+        builder: (_, __) => Row(mainAxisSize: MainAxisSize.min, children: List.generate(3, (i) {
+              final t = ((_a.value - i * 0.18) % 1.0);
+              final up = t < 0.5 ? t * 2 : (1 - t) * 2;
+              return Container(
+                  width: 8,
+                  height: 8,
+                  margin: EdgeInsets.only(right: i == 2 ? 0 : 5, bottom: 4 * up),
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.55 + 0.45 * up), shape: BoxShape.circle));
+            })));
+  }
 }
 
 class _ShopAssistantChatState extends State<ShopAssistantChat> {
@@ -53,6 +88,7 @@ class _ShopAssistantChatState extends State<ShopAssistantChat> {
   final TextEditingController _c = TextEditingController();
   final ScrollController _sc = ScrollController();
   bool _busy = false;
+  Timer? _typer;
 
   @override
   void initState() {
@@ -62,6 +98,7 @@ class _ShopAssistantChatState extends State<ShopAssistantChat> {
 
   @override
   void dispose() {
+    _typer?.cancel();
     _c.dispose();
     _sc.dispose();
     super.dispose();
@@ -79,9 +116,32 @@ class _ShopAssistantChatState extends State<ShopAssistantChat> {
     });
   }
 
+  void _finishTyping() {
+    _typer?.cancel();
+    for (final m in _msgs) {
+      m.shown = m.text.characters.length;
+    }
+  }
+
+  void _startTyping(_Msg m) {
+    _typer?.cancel();
+    final len = m.text.characters.length;
+    final step = len > 240 ? (len / 80).ceil() : 3;
+    _typer = Timer.periodic(const Duration(milliseconds: 28), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      setState(() => m.shown += step);
+      _scrollDown();
+      if (m.done) t.cancel();
+    });
+  }
+
   Future<void> _send() async {
     final t = _c.text.trim();
     if (t.isEmpty || _busy) return;
+    _finishTyping();
     final hist = _history();
     setState(() {
       _msgs.add(_Msg(t, true));
@@ -108,11 +168,12 @@ class _ShopAssistantChatState extends State<ShopAssistantChat> {
       handover = r['handover'] == true;
     }
     if (!mounted) return;
+    final reply = _Msg(text, false, handover: handover, card: card, animate: true);
     setState(() {
-      _msgs.add(_Msg(text, false, handover: handover, card: card));
+      _msgs.add(reply);
       _busy = false;
     });
-    _scrollDown();
+    _startTyping(reply);
   }
 
   Widget _orderCard(Map c) {
@@ -187,8 +248,17 @@ class _ShopAssistantChatState extends State<ShopAssistantChat> {
             child: ListView.builder(
                 controller: _sc,
                 padding: const EdgeInsets.all(14),
-                itemCount: _msgs.length,
+                itemCount: _msgs.length + (_busy ? 1 : 0),
                 itemBuilder: (_, i) {
+                  if (i == _msgs.length) {
+                    return Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                            decoration: BoxDecoration(color: AppColorConstants.themeColor, borderRadius: BorderRadius.circular(14)),
+                            child: const _TypingDots()));
+                  }
                   final m = _msgs[i];
                   return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Align(
@@ -200,9 +270,9 @@ class _ShopAssistantChatState extends State<ShopAssistantChat> {
                             decoration: BoxDecoration(
                                 color: m.mine ? AppColorConstants.cardColor : AppColorConstants.themeColor,
                                 borderRadius: BorderRadius.circular(14)),
-                            child: Text(m.text, style: TextStyle(color: m.mine ? AppColorConstants.mainTextColor : Colors.white)))),
-                    if (m.card != null) _orderCard(m.card!),
-                    if (m.handover && showHandover)
+                            child: Text(m.visible, style: TextStyle(color: m.mine ? AppColorConstants.mainTextColor : Colors.white)))),
+                    if (m.card != null && m.done) _orderCard(m.card!),
+                    if (m.handover && showHandover && m.done)
                       Padding(
                           padding: const EdgeInsets.only(bottom: 10),
                           child: OutlinedButton.icon(
@@ -214,7 +284,6 @@ class _ShopAssistantChatState extends State<ShopAssistantChat> {
                               label: const Text('Message the seller'))),
                   ]);
                 })),
-        if (_busy) const Padding(padding: EdgeInsets.only(bottom: 6), child: SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2))),
         SafeArea(
             top: false,
             child: Padding(

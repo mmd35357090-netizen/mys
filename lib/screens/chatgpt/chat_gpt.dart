@@ -125,7 +125,7 @@ class _ChatGPTState extends State<ChatGPT> {
                                     width: 0.6)
                                 : null,
                           ),
-                          child: BodyLargeText(message.content,
+                          child: BodyLargeText(message.visible,
                                   color: message.isSent
                                       ? AppColorConstants.mainTextColor
                                       : Colors.white)
@@ -145,8 +145,17 @@ class _ChatGPTState extends State<ChatGPT> {
                 itemCount: _chatGPTController.messages.length,
               ))),
           Obx(() => _chatGPTController.busy.value
-              ? ThemeIconWidget(ThemeIcon.more)
-                  .hp(DesignConstants.horizontalPadding)
+              ? Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                      margin: EdgeInsets.only(
+                          left: DesignConstants.horizontalPadding, bottom: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 14),
+                      decoration: BoxDecoration(
+                          color: AppColorConstants.themeColor,
+                          borderRadius: BorderRadius.circular(18)),
+                      child: const _ChatDots()))
               : Container()),
           Obx(() => (_chatGPTController.messages.isNotEmpty &&
                   _chatGPTController.messages.last.isError)
@@ -253,5 +262,45 @@ class _ChatGPTState extends State<ChatGPT> {
         )
       ],
     );
+  }
+}
+
+
+/// three bouncing dots while the answer is being prepared
+class _ChatDots extends StatefulWidget {
+  const _ChatDots();
+  @override
+  State<_ChatDots> createState() => _ChatDotsState();
+}
+
+class _ChatDotsState extends State<_ChatDots>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _a = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1100))
+    ..repeat();
+
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+        animation: _a,
+        builder: (_, __) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: List.generate(3, (i) {
+              final t = ((_a.value - i * 0.18) % 1.0);
+              final up = t < 0.5 ? t * 2 : (1 - t) * 2;
+              return Container(
+                  width: 8,
+                  height: 8,
+                  margin: EdgeInsets.only(right: i == 2 ? 0 : 5, bottom: 4 * up),
+                  decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.55 + 0.45 * up),
+                      shape: BoxShape.circle));
+            })));
   }
 }

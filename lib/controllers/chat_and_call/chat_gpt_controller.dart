@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:flutter/widgets.dart' show Characters, CharacterExtension;
 import 'package:foap/api_handler/api_wrapper.dart';
 import 'package:get/get.dart';
 
@@ -5,9 +7,17 @@ class ChatGPTMessage {
   String content;
   bool isSent;
   bool isError;
+  int shown; // typing effect: characters revealed so far (assistant replies)
 
   ChatGPTMessage(
-      {required this.content, required this.isSent, this.isError = false});
+      {required this.content,
+      required this.isSent,
+      this.isError = false,
+      bool animate = false})
+      : shown = animate ? 0 : content.characters.length;
+
+  bool get done => shown >= content.characters.length;
+  String get visible => done ? content : content.characters.take(shown).toString();
 }
 
 /// Talks to our own server (shop-extra/ai-ask). The AI key never reaches the phone.
@@ -17,6 +27,24 @@ class ChatGPTController extends GetxController {
   RxInt remaining = (-1).obs; // -1 = unknown yet
   RxInt limit = 0.obs;
   RxBool disabled = false.obs;
+  Timer? _typer;
+
+  @override
+  void onClose() {
+    _typer?.cancel();
+    super.onClose();
+  }
+
+  void _startTyping(ChatGPTMessage m) {
+    _typer?.cancel();
+    final len = m.content.characters.length;
+    final step = len > 240 ? (len / 80).ceil() : 3;
+    _typer = Timer.periodic(const Duration(milliseconds: 28), (t) {
+      m.shown += step;
+      messages.refresh();
+      if (m.done) t.cancel();
+    });
+  }
 
   @override
   void onInit() {
@@ -48,6 +76,10 @@ class ChatGPTController extends GetxController {
     final t = text.trim();
     if (t.isEmpty || busy.value) return;
     final history = _history();
+    _typer?.cancel();
+    for (final m in messages) {
+      m.shown = m.content.characters.length;
+    }
     messages.add(ChatGPTMessage(content: t, isSent: true));
     busy.value = true;
     try {
@@ -60,7 +92,9 @@ class ChatGPTController extends GetxController {
         }
         if (d['limit'] != null) limit.value = int.tryParse('${d['limit']}') ?? limit.value;
         if (d['ok'] == true) {
-          messages.add(ChatGPTMessage(content: '${d['reply']}', isSent: false));
+          final reply = ChatGPTMessage(content: '${d['reply']}', isSent: false, animate: true);
+          messages.add(reply);
+          _startTyping(reply);
         } else {
           if (d['code'] == 'disabled') disabled.value = true;
           messages.add(ChatGPTMessage(
