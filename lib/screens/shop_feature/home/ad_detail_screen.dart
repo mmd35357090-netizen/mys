@@ -75,12 +75,13 @@ class AdDetailState extends State<AdDetailScreen> {
 
   /// Buyer asks the seller about this product: the first chat message carries the product name, price and number,
   /// so the seller knows which product the buyer is asking about.
-  Future<void> _askSeller(dynamic u) async {
+  Future<void> _askSeller(dynamic u, [String aiSummary = '']) async {
     final a = widget.adModel;
     final sv = _selVariant;
     final price = sv != null ? '\$${mpNum(sv['price']).toStringAsFixed(2)}' : (a.hasRange ? a.priceRangeString : a.finalPriceString);
     final opt = sv != null ? ' (${sv['label']})' : '';
-    final c = TextEditingController(text: 'Hi, is this still available?');
+    final aiQs = aiSummary.trim().split('\n').where((e) => e.trim().isNotEmpty).toList();
+    final c = TextEditingController(text: aiQs.isNotEmpty ? aiQs.last : 'Hi, is this still available?');
     final img = a.images.isNotEmpty ? a.images.first : '';
     final go = await showModalBottomSheet<bool>(
         context: context,
@@ -91,7 +92,7 @@ class AdDetailState extends State<AdDetailScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Message the seller', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
-              const Text('The seller will see this product with your message.', style: TextStyle(color: Colors.grey, fontSize: 13)),
+              Text(aiQs.isNotEmpty ? 'The seller will see this product, your message and what you asked the shop assistant.' : 'The seller will see this product with your message.', style: const TextStyle(color: Colors.grey, fontSize: 13)),
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(10),
@@ -133,7 +134,8 @@ class AdDetailState extends State<AdDetailScreen> {
                       child: const Text('Send & open chat', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)))),
             ])));
     if (go != true) return;
-    final text = '\u{1F4E6} ${a.title ?? 'Product'}$opt \u2022 $price\nProduct #${a.id}\n\n${c.text.trim()}';
+    final ai = aiQs.isEmpty ? '' : '\n\n\u{1F916} Asked the shop assistant first:\n${aiQs.map((e) => '\u2022 $e').join('\n')}\n(The assistant could not fully answer, please reply.)';
+    final text = '\u{1F4E6} ${a.title ?? 'Product'}$opt \u2022 $price\nProduct #${a.id}\n\n${c.text.trim()}$ai';
     _chatDetailController.getChatRoomWithUser(
         userId: u.id,
         callback: (room) {
@@ -652,7 +654,7 @@ class AdDetailState extends State<AdDetailScreen> {
                           adId: a.id ?? 0,
                           shopName: '${r['name'] ?? ''}',
                           greeting: '${r['greeting'] ?? ''}',
-                          onMessageSeller: u == null ? null : () => _askSeller(u)),
+                          onMessageSeller: u == null ? null : (summary) => _askSeller(u, summary)),
                       icon: const Icon(Icons.smart_toy_outlined),
                       label: const Text('Ask the shop assistant'))));
         });

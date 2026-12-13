@@ -12,7 +12,7 @@ class ShopAssistantChat extends StatefulWidget {
   final int adId;
   final String shopName;
   final String greeting;
-  final VoidCallback? onMessageSeller;
+  final void Function(String summary)? onMessageSeller;
   final bool test; // seller trying it out
 
   const ShopAssistantChat(
@@ -26,7 +26,7 @@ class ShopAssistantChat extends StatefulWidget {
 
   /// Opens the panel as a bottom sheet.
   static Future<void> open(BuildContext context,
-      {required int sellerId, required int adId, required String shopName, required String greeting, VoidCallback? onMessageSeller, bool test = false}) {
+      {required int sellerId, required int adId, required String shopName, required String greeting, void Function(String summary)? onMessageSeller, bool test = false}) {
     return showModalBottomSheet(
         context: context,
         isScrollControlled: true,
@@ -176,6 +176,19 @@ class _ShopAssistantChatState extends State<ShopAssistantChat> {
     _startTyping(reply);
   }
 
+  /// What the buyer asked the assistant (newest last), so the seller knows where to start.
+  String _summary() {
+    final qs = <String>[];
+    for (final m in _msgs.skip(1)) {
+      if (m.mine) {
+        final t = m.text.replaceAll('\n', ' ').trim();
+        if (t.isNotEmpty) qs.add(t.length > 120 ? '${t.substring(0, 120)}...' : t);
+      }
+    }
+    final last = qs.length > 4 ? qs.sublist(qs.length - 4) : qs;
+    return last.join('\n');
+  }
+
   Widget _orderCard(Map c) {
     final opt = '${c['option'] ?? ''}';
     final img = '${c['image_url'] ?? ''}';
@@ -277,8 +290,9 @@ class _ShopAssistantChatState extends State<ShopAssistantChat> {
                           padding: const EdgeInsets.only(bottom: 10),
                           child: OutlinedButton.icon(
                               onPressed: () {
+                                final summary = _summary();
                                 Navigator.of(context).maybePop();
-                                widget.onMessageSeller!();
+                                widget.onMessageSeller!(summary);
                               },
                               icon: const Icon(Icons.chat_bubble_outline),
                               label: const Text('Message the seller'))),
