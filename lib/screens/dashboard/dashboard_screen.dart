@@ -79,165 +79,174 @@ class DashboardState extends State<DashboardScreen> {
   }
 
   Widget _bottomBar() {
-    // RedotPay style: solid icons, label under every icon, the selected tab
-    // sits in a soft capsule and takes the accent colour.
-    const items = [
-      [Icons.home_rounded, 'Home'],
-      [Icons.search_rounded, 'Explore'],
-      [Icons.play_circle_rounded, 'Reels'],
-      [Icons.chat_bubble_rounded, 'Chat'],
-      [Icons.account_circle_rounded, 'Profile'],
-    ];
+    // Glass bar with a raised round Reels button in the middle (like the Robi app).
+    // The bar is very transparent and blurred, so the feed shows through it.
     final int current = _dashboardController.currentIndex.value;
-    return SafeArea(
-      top: false,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withValues(alpha: 0.12),
-                blurRadius: 18,
-                offset: const Offset(0, 6)),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(28),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-            child: Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          // translucent so the feed shows through, like a glass bar
-          color: AppColorConstants.cardColor.withValues(alpha: 0.62),
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(
-              color: Colors.white.withValues(alpha: 0.35), width: 0.8),
-        ),
-        child: Row(
-          children: List.generate(items.length, (i) {
-            final bool active = i == current;
-            if (i == 2) {
-              // Reels: bigger round button, set apart from the other four
-              return Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _dashboardController.indexChanged(i),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        width: 50,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              AppColorConstants.themeColor,
-                              AppColorConstants.themeColor
-                                  .withValues(alpha: 0.72),
-                            ],
+    const double barH = 62;
+    const double lift = 24;
+    const double circle = 60;
+
+    Widget tab(int index, IconData icon, String label) {
+      final bool active = index == current;
+      final Color color =
+          active ? AppColorConstants.themeColor : AppColorConstants.mainTextColor;
+      return Expanded(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _dashboardController.indexChanged(index),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+            margin: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+            decoration: BoxDecoration(
+              color: active
+                  ? AppColorConstants.themeColor.withValues(alpha: 0.14)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(icon, size: 23, color: color),
+                    if (index == 3 &&
+                        _dashboardController.unreadMsgCount.value > 0)
+                      Positioned(
+                        right: -4,
+                        top: -2,
+                        child: Container(
+                          height: 8,
+                          width: 8,
+                          decoration: BoxDecoration(
+                            color: AppColorConstants.red,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                                color: AppColorConstants.cardColor, width: 1.5),
                           ),
-                          border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.7),
-                              width: 2.5),
-                          boxShadow: [
-                            BoxShadow(
-                                color: AppColorConstants.themeColor
-                                    .withValues(alpha: active ? 0.6 : 0.32),
-                                blurRadius: active ? 14 : 8,
-                                offset: const Offset(0, 3)),
-                          ],
-                        ),
-                        child: const Icon(Icons.play_arrow_rounded,
-                            color: Colors.white, size: 32),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Reels',
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          color: active
-                              ? AppColorConstants.themeColor
-                              : AppColorConstants.mainTextColor,
                         ),
                       ),
-                    ],
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                    color: color,
                   ),
                 ),
-              );
-            }
-            final Color color = active
-                ? AppColorConstants.themeColor
-                : AppColorConstants.mainTextColor;
-            return Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => _dashboardController.indexChanged(i),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOut,
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  decoration: BoxDecoration(
-                    color: active
-                        ? AppColorConstants.mainTextColor
-                            .withValues(alpha: 0.07)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Stack(
-                        clipBehavior: Clip.none,
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final bool reelsActive = current == 2;
+    return SafeArea(
+      top: false,
+      child: SizedBox(
+        height: barH + lift + 6,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.bottomCenter,
+          children: [
+            // the glass bar
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 6,
+              height: barH,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(32),
+                  boxShadow: [
+                    BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.10),
+                        blurRadius: 20,
+                        offset: const Offset(0, 6)),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(32),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: AppColorConstants.cardColor.withValues(alpha: 0.30),
+                        borderRadius: BorderRadius.circular(32),
+                        border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.55),
+                            width: 1),
+                      ),
+                      child: Row(
                         children: [
-                          Icon(items[i][0] as IconData,
-                              size: 22, color: color),
-                          if (i == 3 &&
-                              _dashboardController.unreadMsgCount.value > 0)
-                            Positioned(
-                              right: -4,
-                              top: -2,
-                              child: Container(
-                                height: 8,
-                                width: 8,
-                                decoration: BoxDecoration(
-                                  color: AppColorConstants.red,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                      color: AppColorConstants.cardColor,
-                                      width: 1.5),
-                                ),
-                              ),
-                            ),
+                          tab(0, Icons.home_rounded, 'Home'),
+                          tab(1, Icons.search_rounded, 'Explore'),
+                          // room for the raised Reels button
+                          const SizedBox(width: 78),
+                          tab(3, Icons.chat_bubble_rounded, 'Chat'),
+                          tab(4, Icons.account_circle_rounded, 'Profile'),
                         ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        items[i][1] as String,
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight:
-                              active ? FontWeight.w700 : FontWeight.w600,
-                          color: color,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            );
-          }),
-        ),
             ),
-          ),
+            // label of the Reels button, inside the bar
+            Positioned(
+              bottom: 10,
+              child: Text(
+                'Reels',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  color: reelsActive
+                      ? AppColorConstants.themeColor
+                      : AppColorConstants.mainTextColor,
+                ),
+              ),
+            ),
+            // the raised round Reels button
+            Positioned(
+              bottom: 6 + barH - circle + lift,
+              child: GestureDetector(
+                onTap: () => _dashboardController.indexChanged(2),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  width: circle,
+                  height: circle,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        AppColorConstants.themeColor,
+                        AppColorConstants.themeColor.withValues(alpha: 0.75),
+                      ],
+                    ),
+                    border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.9), width: 3),
+                    boxShadow: [
+                      BoxShadow(
+                          color: AppColorConstants.themeColor
+                              .withValues(alpha: reelsActive ? 0.6 : 0.35),
+                          blurRadius: reelsActive ? 16 : 10,
+                          offset: const Offset(0, 4)),
+                    ],
+                  ),
+                  child: const Icon(Icons.play_arrow_rounded,
+                      color: Colors.white, size: 36),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
