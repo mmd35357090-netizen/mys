@@ -7,6 +7,7 @@ import 'package:foap/model/shop_model/ad_model.dart';
 import 'mp_widgets.dart';
 
 const Map<int, String> _goalName = {1: 'Impressions', 2: 'Clicks', 3: 'Chats', 4: 'Orders'};
+const Map<String, String> _targetName = {'city': 'My city', 'region': 'My region', 'country': 'My country', 'all': 'Everywhere'};
 const Map<int, String> _goalOne = {1: 'impression', 2: 'click', 3: 'chat', 4: 'order'};
 const Map<int, String> _goalHint = {
   1: 'More people see your product',
@@ -287,6 +288,7 @@ class _CampaignCreateScreenState extends State<CampaignCreateScreen> {
   AdModel? picked;
   int goal = 2;
   int days = 7;
+  String target = 'country';
   final budget = TextEditingController(text: '1');
   late Map rates = widget.rates;
   late double balance = widget.balance;
@@ -397,7 +399,7 @@ class _CampaignCreateScreenState extends State<CampaignCreateScreen> {
       AppUtil.showToast(message: 'Choose a product first.', isSuccess: false);
       return;
     }
-    final r = await EcomApi.adsCreate({'ad_id': a.id, 'goal': goal, 'daily_budget': _b, 'days': days});
+    final r = await EcomApi.adsCreate({'ad_id': a.id, 'goal': goal, 'daily_budget': _b, 'days': days, 'target': target});
     if (r != null && mounted) {
       AppUtil.showToast(message: 'Campaign started.', isSuccess: true);
       Navigator.of(context).pop();
@@ -426,7 +428,14 @@ class _CampaignCreateScreenState extends State<CampaignCreateScreen> {
           const Padding(
               padding: EdgeInsets.only(bottom: 6),
               child: Text('You pay only for the result you choose. Other numbers are still shown in your report for free.', style: TextStyle(color: Colors.grey, fontSize: 12))),
-          _step(3, 'Daily budget'),
+          _step(3, 'Who should see it?'),
+          Wrap(spacing: 8, children: [
+            for (final t in _targetName.entries) ChoiceChip(label: Text(t.value), selected: target == t.key, onSelected: (_) => setState(() => target = t.key)),
+          ]),
+          const Padding(
+              padding: EdgeInsets.only(top: 6, bottom: 6),
+              child: Text('Showing it near you reaches buyers who can really order, so your budget is not wasted. Your place comes from your profile (country, region, city).', style: TextStyle(color: Colors.grey, fontSize: 12))),
+          _step(4, 'Daily budget'),
           mpField(budget, 'Budget per day (\$)', type: const TextInputType.numberWithOptions(decimal: true), hint: 'Minimum ${mpMoney(minB)}'),
           Wrap(spacing: 8, children: [
             for (final v in [1, 2, 5, 10])
@@ -439,7 +448,7 @@ class _CampaignCreateScreenState extends State<CampaignCreateScreen> {
             const SizedBox(height: 2),
             Text('at ${_rateText(rates, goal)}. Ads stop for the day when the budget is used.', style: const TextStyle(color: Colors.grey, fontSize: 12)),
           ])),
-          _step(4, 'How long?'),
+          _step(5, 'How long?'),
           Wrap(spacing: 8, children: [
             for (final v in [3, 7, 14, 30, 0])
               ChoiceChip(label: Text(v == 0 ? 'Until I stop' : '$v days'), selected: days == v, onSelected: (_) => setState(() => days = v)),
@@ -514,6 +523,26 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
       return;
     }
     _do({'action': 'budget', 'daily_budget': n});
+  }
+
+  Future<void> _audience() async {
+    final t = await showModalBottomSheet<String>(
+        context: context,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        builder: (sheet) => SafeArea(
+            child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Who should see it?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const Text('Based on your profile place. Takes effect at once.', style: TextStyle(color: Colors.grey)),
+                  const SizedBox(height: 8),
+                  for (final e in _targetName.entries)
+                    ListTile(
+                        title: Text(e.value),
+                        trailing: '${(data?['campaign'] as Map?)?['target'] ?? 'all'}' == e.key ? const Icon(Icons.check, color: Colors.green) : null,
+                        onTap: () => Navigator.of(sheet).pop(e.key)),
+                ]))));
+    if (t != null) _do({'action': 'target', 'target': t});
   }
 
   Future<void> _goal(int current, Map rates) async {
@@ -630,6 +659,7 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
             ]),
             const SizedBox(height: 4),
             Text('You are charged ${_rateText(rates, goal)} (live price).', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+            Text('Shown to: ${c['target_label'] ?? 'Everywhere'}', style: const TextStyle(color: Colors.grey, fontSize: 12)),
             if (next != null) Text('From tomorrow: ${_goalName[next]}', style: const TextStyle(color: Colors.orange, fontSize: 12)),
             const SizedBox(height: 10),
             ClipRRect(
@@ -669,6 +699,8 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
             mpButton('Change daily budget', () => _budget(budget, mpNum(rates['min_budget'])), outlined: true),
             const SizedBox(height: 8),
             mpButton('Change goal', () => _goal(goal, rates), outlined: true),
+            const SizedBox(height: 8),
+            mpButton('Change audience', _audience, outlined: true),
             const SizedBox(height: 8),
             mpButton('Stop campaign', () async {
               if (await mpConfirm('Stop campaign?', 'It will end now and cannot be restarted. You can create a new one anytime.')) {
