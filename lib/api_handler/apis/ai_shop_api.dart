@@ -60,7 +60,27 @@ class AiShopApi {
       _post('${_b}ai-shop-test', {'message': message, 'history': history, 'ad_id': adId}, loader: false);
 
   // buyer
-  static Future<Map<String, dynamic>?> info(int sellerId) => _get('${_b}ai-shop-info?seller_id=$sellerId', toast: false);
+  // the same answer is reused for 5 minutes per seller (the page asks again on every rebuild otherwise)
+  static final Map<int, Future<Map<String, dynamic>?>> _infoFuture = {};
+  static final Map<int, DateTime> _infoAt = {};
+  static Future<Map<String, dynamic>?> info(int sellerId) {
+    final at = _infoAt[sellerId];
+    final old = _infoFuture[sellerId];
+    if (old != null && at != null && DateTime.now().difference(at).inMinutes < 5) return old;
+    final f = _get('${_b}ai-shop-info?seller_id=$sellerId', toast: false);
+    _infoFuture[sellerId] = f;
+    _infoAt[sellerId] = DateTime.now();
+    f.then((v) {
+      if (v == null) {
+        _infoFuture.remove(sellerId);
+        _infoAt.remove(sellerId);
+      }
+    }).catchError((_) {
+      _infoFuture.remove(sellerId);
+      _infoAt.remove(sellerId);
+    });
+    return f;
+  }
   static Future<Map<String, dynamic>?> ask(int sellerId, int adId, String message, List history) =>
       _post('${_b}ai-shop-ask', {'seller_id': sellerId, 'ad_id': adId, 'message': message, 'history': history},
           loader: false, toast: false);

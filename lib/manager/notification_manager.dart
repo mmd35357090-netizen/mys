@@ -86,6 +86,22 @@ class NotificationManager {
     },
             onDidReceiveBackgroundNotificationResponse:
                 notificationTapBackground);
+    // "alerts" channel: high importance, so the system shows the pop-up banner at the top of the screen.
+    // The server sends its push messages to this channel (see PushNotification.php).
+    try {
+      await flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.createNotificationChannel(const AndroidNotificationChannel(
+            'c2f_alerts',
+            'Alerts',
+            description: 'Friends, comments, likes and updates',
+            importance: Importance.max,
+            playSound: true,
+            enableVibration: true,
+            showBadge: true,
+          ));
+    } catch (_) {}
   }
 
   parseForegroundNotificationMessage(Map<String?, Object?> message) {
@@ -247,6 +263,12 @@ class NotificationManager {
       handleForegroundNotifications(data);
     } else {
       // go to screen
+      // friends, comments, likes, competitions, mentions: open the Notifications page, where every item is listed
+      if (const [1, 2, 3, 4, 5, 7, 14, 16].contains(notificationType)) {
+        navigateFromNotification(
+            widget: const NotificationsScreen(), account: account);
+        return;
+      }
       if (notificationType == 1) {
         int referenceId = int.parse(data['reference_id'] as String);
         // following notification
@@ -485,60 +507,86 @@ class NotificationManager {
       Widget? navigateTo,
       VoidCallback? callback}) async {
     showOverlayNotification((context) {
-      return Container(
-        color: Colors.transparent,
-        child: Container(
-          color: AppColorConstants.cardColor,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (account != null)
-                BodyLargeText(
-                  account.username,
-                  weight: TextWeight.bold,
-                  color: AppColorConstants.themeColor,
-                ),
-              Row(
-                children: [
-                  if (fromUser != null)
-                    Row(
-                      children: [
-                        UserAvatarView(
-                          size: 30,
-                          user: fromUser,
-                        ),
-                        const SizedBox(width: 10)
-                      ],
-                    ),
-                  Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        BodyLargeText(
-                          title,
-                          weight: TextWeight.bold,
-                          // color: AppColorConstants.themeColor,
-                        ),
+      final double top = MediaQuery.of(context).padding.top + 8;
+      return Padding(
+        padding: EdgeInsets.fromLTRB(10, top, 10, 0),
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+            decoration: BoxDecoration(
+              color: AppColorConstants.cardColor,
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: [
+                BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.18),
+                    blurRadius: 16,
+                    offset: const Offset(0, 5)),
+              ],
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (account != null)
                         BodySmallText(
-                          message,
-                        )
-                      ])
-                ],
-              )
-            ],
-          ).setPadding(top: 10, left: 8, right: 8, bottom: 10),
-        )
-            .round(10)
-            .setPadding(top: 50, left: 8, right: 8)
-            .ripple(() async {
+                          account.username,
+                          weight: TextWeight.bold,
+                          color: AppColorConstants.themeColor,
+                        ),
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 17, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        message,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 15,
+                            color: AppColorConstants.mainTextColor
+                                .withValues(alpha: 0.8)),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                if (fromUser != null)
+                  UserAvatarView(size: 48, user: fromUser)
+                else
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                        color: AppColorConstants.themeColor,
+                        shape: BoxShape.circle),
+                    child: const Icon(Icons.notifications_rounded,
+                        color: Colors.white, size: 26),
+                  ),
+              ],
+            ),
+          ),
+        ).ripple(() async {
+          OverlaySupportEntry.of(context)?.dismiss();
           if (callback != null) {
             callback();
           } else {
-            navigateFromNotification(
-                widget: navigateTo!, account: account);
+            // follow requests keep their own list; everything else opens the Notifications page
+            final Widget target = navigateTo is FollowRequestList
+                ? navigateTo
+                : const NotificationsScreen();
+            navigateFromNotification(widget: target, account: account);
           }
         }),
       );
-    }, duration: const Duration(milliseconds: 4000));
+    }, duration: const Duration(milliseconds: 5000));
   }
 }
 

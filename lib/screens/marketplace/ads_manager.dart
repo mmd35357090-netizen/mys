@@ -24,6 +24,16 @@ const Map<int, IconData> _goalIcon = {
 const Map<int, String> _statusName = {1: 'Active', 2: 'Paused', 3: 'Ended', 4: 'Out of balance'};
 const Map<int, Color> _statusColor = {1: Colors.green, 2: Colors.orange, 3: Colors.grey, 4: Colors.red};
 
+/// Live refresh only while this page is really in front, the app is open, and (when asked) something is running.
+bool _pollOk(BuildContext c, [bool needed = true]) {
+  if (!needed) return false;
+  final st = WidgetsBinding.instance.lifecycleState;
+  if (st != null && st != AppLifecycleState.resumed) return false;
+  return ModalRoute.of(c)?.isCurrent ?? true;
+}
+
+bool _anyActive(Map? d) => ((d?['items'] as List?) ?? const []).any((e) => e is Map && mpInt(e['status']) == 1);
+
 /// The price the seller pays for one result of a goal, from the live rates the server sent.
 double _unit(Map rates, int goal) {
   switch (goal) {
@@ -118,7 +128,9 @@ class _AdsManagerScreenState extends State<AdsManagerScreen> {
   void initState() {
     super.initState();
     _load();
-    _t = Timer.periodic(const Duration(seconds: 12), (_) => _load(silent: true));
+    _t = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted && _pollOk(context, _anyActive(data))) _load(silent: true);
+    });
   }
 
   @override
@@ -300,7 +312,8 @@ class _CampaignCreateScreenState extends State<CampaignCreateScreen> {
     super.initState();
     _loadProducts();
     // prices can change in the admin panel at any moment: keep them fresh while this page is open
-    _t = Timer.periodic(const Duration(seconds: 15), (_) async {
+    _t = Timer.periodic(const Duration(seconds: 60), (_) async {
+      if (!mounted || !_pollOk(context)) return;
       final r = await EcomApi.adsCampaigns(toast: false);
       if (r != null && mounted) {
         setState(() {
@@ -488,7 +501,10 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
   void initState() {
     super.initState();
     _load();
-    _t = Timer.periodic(const Duration(seconds: 8), (_) => _load(silent: true));
+    _t = Timer.periodic(const Duration(seconds: 20), (_) {
+      final running = data == null || mpInt((data?['campaign'] as Map?)?['status']) == 1;
+      if (mounted && _pollOk(context, running)) _load(silent: true);
+    });
   }
 
   @override
