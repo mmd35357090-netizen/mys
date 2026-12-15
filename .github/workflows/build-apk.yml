@@ -12,8 +12,11 @@ on:
           - debug
           - release
           - bundle
-          
-      
+
+jobs:
+  recover-keystore:
+    runs-on: ubuntu-latest
+    steps:
       # ==============================
       # Release Keystore Setup
       # ==============================
