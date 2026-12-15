@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter_phoenix/flutter_phoenix.dart';
 import 'package:foap/api_handler/apis/auth_api.dart';
+import 'package:foap/api_handler/api_wrapper.dart';
 
 // import 'package:foap/components/auto_orientation/auto_orientation.dart';
 import 'package:foap/controllers/fund_raising/fund_raising_controller.dart';
@@ -193,19 +194,22 @@ Future<void> main() async {
   setupServiceLocator();
 
   final UserProfileManager userProfileManager = Get.find();
+  // No internet / no data balance: profile and settings come from the copy saved on the phone, so the app still opens.
+  ApiWrapper.startupOffline = !(await ApiWrapper.hasInternet());
   // start-up must never hang on the logo screen: a slow or failing call is simply skipped
   try {
-    await userProfileManager.refreshProfile().timeout(const Duration(seconds: 10));
+    await userProfileManager.refreshProfile().timeout(const Duration(seconds: 25));
   } catch (e) {
     debugPrint('Profile refresh skipped: $e');
   }
 
   final SettingsController settingsController = Get.find();
   try {
-    await settingsController.getSettings().timeout(const Duration(seconds: 10));
+    await settingsController.getSettings().timeout(const Duration(seconds: 25));
   } catch (e) {
     debugPrint('Settings load skipped: $e');
   }
+  ApiWrapper.startupOffline = false;
 
   try {
     await getIt<RealmDBManager>().openDatabase();

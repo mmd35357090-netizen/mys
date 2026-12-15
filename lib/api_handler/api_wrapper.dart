@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show InternetAddress;
 import 'dart:typed_data';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
@@ -97,8 +98,9 @@ class ApiWrapper {
     }).then((http.Response response) async {
       dynamic data = _decoder.convert(response.body);
       Loader.dismiss();
+      // the saved copy belongs to this login only (another account on the same phone never sees it)
       SharedPrefs()
-          .setApiResponse(url: urlString, response: response.body);
+          .setApiResponse(url: '$urlString|u${authKey.hashCode}', response: response.body);
 
       return ApiResponse.fromJson(data);
     });
@@ -282,11 +284,50 @@ class ApiWrapper {
     }
   }
 
+  /// True only while the app is starting and the phone has no internet: answers then come straight from the saved copy.
+  static bool startupOffline = false;
+
+  /// Quick check (3 seconds at most) whether the phone can reach our server name at all.
+  static Future<bool> hasInternet() async {
+    try {
+      final host = Uri.parse(NetworkConstantsUtil.baseUrl).host;
+      final r = await InternetAddress.lookup(host).timeout(const Duration(seconds: 3));
+      return r.isNotEmpty && r.first.rawAddress.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // Reading data: when the phone is offline, has no data balance, or the server cannot be reached,
+  // the last good answer saved on this phone is shown, so the app still opens and shows what was seen last.
+  Future<ApiResponse?> _getWithSavedCopy(String url, {required bool withToken}) async {
+    if (!startupOffline) {
+      final r = await _safe(
+          () => withToken ? _getApiRaw(url: url) : _getApiWithoutTokenRaw(url: url),
+          timeout: const Duration(seconds: 20));
+      if (r != null) return r;
+    }
+    try {
+      final base = '${NetworkConstantsUtil.baseUrl}$url';
+      String key = base;
+      if (withToken) {
+        final authKey = await SharedPrefs().getAuthorizationKey();
+        key = '$base|u${authKey.hashCode}';
+      }
+      final saved = await SharedPrefs().getCachedApiResponse(url: key);
+      if (saved != null) {
+        final data = _decoder.convert(saved);
+        if (data is Map && data['status'] == 200) return ApiResponse.fromJson(data);
+      }
+    } catch (_) {}
+    return null;
+  }
+
   Future<ApiResponse?> getApiWithoutToken({required String url}) =>
-      _safe(() => _getApiWithoutTokenRaw(url: url));
+      _getWithSavedCopy(url, withToken: false);
 
   Future<ApiResponse?> getApi({required String url}) =>
-      _safe(() => _getApiRaw(url: url));
+      _getWithSavedCopy(url, withToken: true);
 
   Future<ApiResponse?> postApi({required String url, required dynamic param}) =>
       _safe(() => _postApiRaw(url: url, param: param));

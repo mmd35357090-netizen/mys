@@ -5,6 +5,7 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:label="Connect to Friends"
+        android:allowBackup="false"
         tools:replace="android:label">
         <activity
             android:name=".MainActivity"
