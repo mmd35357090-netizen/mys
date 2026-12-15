@@ -285,6 +285,8 @@ Widget postsView() {
       },
 
       separatorBuilder: (context, index) {
+        // no wide gap between the stories row / posting status and the first post
+        if (index < offset) return const SizedBox(height: 2);
         // index of the post just above this separator
         final int postAbove = index - offset;
         if (ownOn && postAbove >= 1 && (postAbove - 1) % 5 == 0) {
