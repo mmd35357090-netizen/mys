@@ -193,12 +193,25 @@ Future<void> main() async {
   setupServiceLocator();
 
   final UserProfileManager userProfileManager = Get.find();
-  await userProfileManager.refreshProfile();
+  // start-up must never hang on the logo screen: a slow or failing call is simply skipped
+  try {
+    await userProfileManager.refreshProfile().timeout(const Duration(seconds: 10));
+  } catch (e) {
+    debugPrint('Profile refresh skipped: $e');
+  }
 
   final SettingsController settingsController = Get.find();
-  await settingsController.getSettings();
+  try {
+    await settingsController.getSettings().timeout(const Duration(seconds: 10));
+  } catch (e) {
+    debugPrint('Settings load skipped: $e');
+  }
 
-  await getIt<RealmDBManager>().openDatabase();
+  try {
+    await getIt<RealmDBManager>().openDatabase();
+  } catch (e) {
+    debugPrint('Local database could not be opened: $e');
+  }
 
   NotificationManager().initialize();
   if (userProfileManager.isLogin == true) {

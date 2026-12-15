@@ -20,17 +20,28 @@ class RealmDBManager {
   late Realm realm;
 
   Future<void> openDatabase() async {
-    final config = Configuration.local([
+    final schemas = [
       StoryViewHistoryRealm.schema,
       ChatRoomsRealm.schema,
       MessagesRealm.schema,
       ChatRoomMembersRealm.schema,
       UsersCacheRealm.schema,
       ChatMessageUserRealm.schema,
-    ]);
-    realm = Realm(config);
-
-    realm = await Realm.open(config);
+    ];
+    final config = Configuration.local(schemas);
+    try {
+      realm = await Realm.open(config);
+    } catch (e) {
+      // The local copy on this phone does not fit this app version (or is damaged). It is only a cache of
+      // chat and story data, so it is rebuilt instead of leaving the app stuck on the logo screen.
+      print('Local database problem, rebuilding it: $e');
+      try {
+        realm = await Realm.open(Configuration.local(schemas, shouldDeleteIfMigrationNeeded: true));
+      } catch (e2) {
+        Realm.deleteRealm(config.path);
+        realm = await Realm.open(Configuration.local(schemas));
+      }
+    }
   }
 
   storyViewed(StoryMediaModel story) async {
