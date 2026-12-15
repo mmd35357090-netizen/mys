@@ -3,6 +3,7 @@ import 'package:foap/api_handler/api_wrapper.dart';
 import '../../model/api_meta_data.dart';
 import '../../model/package_model.dart';
 import '../../model/payment_model.dart';
+import '../../helper/enum.dart';
 
 class WalletApi {
   static getAllPackages(
@@ -50,13 +51,13 @@ class WalletApi {
       required Function(List<TransactionModel>, APIMetaData)
           resultCallback}) async {
     var url = NetworkConstantsUtil.transactionHistory;
-    url = '${url}month=2000-08,2050-09&scope=money&page=$page';
+    url = '${url}month=2000-08,2050-09&type=1&page=$page';
 
     await ApiWrapper().getApi(url: url).then((result) {
       if (result?.success == true) {
         resultCallback(
             List<TransactionModel>.from(result!.data['payment']['items']
-                .map((x) => TransactionModel.fromJson(x))),
+                .map((x) => TransactionModel.fromJson(x))).where((t) => t.transactionMedium == TransactionMedium.money).toList(),
             APIMetaData.fromJson(result.data['payment']['_meta']));
       }
     });

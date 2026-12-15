@@ -55,10 +55,10 @@ class TransactionTile extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              BodyLargeText(_adsTitle(model.paymentType),
+              BodyLargeText(_title(model),
                   weight: TextWeight.semiBold),
               const SizedBox(height: 2),
-              BodySmallText(model.createDate,
+              BodySmallText(_subtitle(model),
                   color: AppColorConstants.subHeadingTextColor),
             ],
           ),
@@ -104,4 +104,48 @@ String _adsTitle(PaymentType type) {
     default:
       return paymentTypeStringFromId(type);
   }
+}
+
+const Map<int, String> _typeTitles = {
+  1: 'Bought coins',
+  2: 'Award received',
+  3: 'Withdraw',
+  4: 'Withdraw failed (refund)',
+  5: 'Live TV subscription',
+  6: 'Gift sent',
+  7: 'Coins redeemed to wallet',
+  8: 'Event ticket',
+  9: 'Event ticket refund',
+  10: 'Dating subscription',
+  11: 'Boost (post promotion)',
+  12: 'Boost refund (unused budget)',
+  13: 'Gift commission',
+  14: 'Live stream award',
+  15: 'Donation',
+  16: 'Featured ad',
+  17: 'Banner ad',
+  18: 'Coin transfer',
+  19: 'Admin adjustment',
+  20: 'Subscription',
+  21: 'Wallet deposit',
+  25: 'Shop purchase (order)',
+  26: 'Shop sale earnings',
+  27: 'Shop order refund',
+  28: 'Seller plan fee',
+  29: 'Seller commission',
+  30: 'Ads Manager campaign',
+};
+
+String _title(TransactionModel m) {
+  final t = _typeTitles[m.typeId];
+  if (t != null) return t;
+  return m.transactionType == TransactionType.credit
+      ? 'Wallet credit'
+      : 'Wallet payment';
+}
+
+String _subtitle(TransactionModel m) {
+  final ref = m.reference.trim();
+  final showRef = m.typeId >= 25 && ref.isNotEmpty && ref.length <= 24;
+  return showRef ? '${m.createDate}  •  $ref' : m.createDate;
 }

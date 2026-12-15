@@ -8,6 +8,8 @@ class TransactionModel {
   double? amount;
   int? coins;
 
+  int typeId = 0;
+  String reference = '';
   int status = 0;
   String createDate = '';
   PaymentType paymentType = PaymentType.package;
@@ -38,6 +40,8 @@ class TransactionModel {
     model.coins = json['coin'] == null ? null : _toInt(json['coin']);
 
     model.status = _toInt(json['status'], 10);
+    model.typeId = _toInt(json['payment_type']);
+    model.reference = (json['transaction_id'] ?? '').toString();
     model.paymentType = paymentTypeFromId(_toInt(json['payment_type']));
     model.transactionType =
         transactionTypeFromId(_toInt(json['transaction_type']));

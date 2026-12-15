@@ -86,6 +86,7 @@ class _PaymentAndCoinsState extends State<PaymentAndCoins> {
                     icon: Icons.receipt_long_outlined,
                     color: const Color(0xFF64748B),
                     title: transactionHistoryString.tr,
+                    subtitle: 'Balance, withdrawals and spending',
                     onTap: () {
                       Get.to(() => const Transactions());
                     },

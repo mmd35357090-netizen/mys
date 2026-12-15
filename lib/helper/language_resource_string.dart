@@ -643,7 +643,7 @@ class LanguageStrings {
     "Pending": "Pending",
     "Rejected": "Rejected",
     "Withdrawal": "Withdrawal",
-    "Transaction history": "Transaction history",
+    "Transaction history": "Wallet history",
     "Earning": "Earning",
     "Withdraw": "Withdraw",
     "loading...": "loading...",
