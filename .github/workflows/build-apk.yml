@@ -82,4 +82,4 @@ jobs:
       # Release App Bundle
       - name: Build Release App Bundle
         if: ${{ inputs.build_type == 'bundle' }}
-        run: flutter build appbundle --release
+        run: flutter build appbundle --release --stacktrace --info
