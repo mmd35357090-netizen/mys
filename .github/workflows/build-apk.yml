@@ -1,3 +1,4 @@
+
 name: Build Flutter APK
 
 on:
@@ -68,7 +69,6 @@ jobs:
           chmod 600 android/app/key/upload-keystore.jks
           chmod 600 android/app/key.properties
 
-
       # Debug APK - Split per ABI
       - name: Build Debug APK
         if: ${{ inputs.build_type == 'debug' }}
@@ -82,4 +82,11 @@ jobs:
       # Release App Bundle
       - name: Build Release App Bundle
         if: ${{ inputs.build_type == 'bundle' }}
-        run: flutter build appbundle --release
+        run: flutter build appbundle --release --verbose
+
+      # Gradle Stacktrace on failure
+      - name: Gradle Stacktrace
+        if: ${{ failure() && inputs.build_type == 'bundle' }}
+        working-directory: android
+        run: ./gradlew bundleRelease --stacktrace --info
+        
