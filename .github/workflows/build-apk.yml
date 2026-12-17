@@ -43,6 +43,12 @@ jobs:
 
       - name: Get dependencies
         run: flutter pub get
+            
+      - name: Check Google Play Billing Version
+        run: |
+          cd android
+          ./gradlew app:dependencies --configuration releaseRuntimeClasspath > billing.txt
+          grep -i -B 3 -A 3 "com.android.billingclient:billing" billing.txt || true
 
       # ==============================
       # Release Keystore Setup
