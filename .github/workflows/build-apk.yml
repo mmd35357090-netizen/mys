@@ -46,8 +46,9 @@ jobs:
       - name: Check Google Play Billing Version
         run: |
           cd android
-          gradle app:dependencies --configuration releaseRuntimeClasspath > billing.txt
+          ./gradlew app:dependencies --configuration releaseRuntimeClasspath > billing.txt
           grep -i -B 3 -A 3 "com.android.billingclient:billing" billing.txt || true
+      
             
       
 
