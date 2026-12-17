@@ -243,7 +243,7 @@ Widget postsView() {
     final bool ownOn =
         _settingsController.setting.value?.ownAdsOn ?? true;
     final bool trailingAd = ownOn &&
-        _homeController.sponsoredPosts.isNotEmpty &&
+        _homeController.feedSponsored.isNotEmpty &&
         _homeController.posts.length < 3;
 
     return ListView.separated(
@@ -270,7 +270,7 @@ Widget postsView() {
         final int postIndex = index - offset;
         if (postIndex >= _homeController.posts.length) {
           // trailing sponsored post (only when the feed is very short)
-          return _sponsoredCard(_homeController.sponsoredPosts.first);
+          return _sponsoredCard(_homeController.feedSponsored.first);
         }
         final PostModel model = _homeController.posts[postIndex];
 
@@ -299,8 +299,8 @@ Widget postsView() {
         }
         if (ownOn && postAbove >= 1 && (postAbove - 1) % 5 == 0) {
           final int adIndex = (postAbove - 1) ~/ 5;
-          if (adIndex < _homeController.sponsoredPosts.length) {
-            return _sponsoredCard(_homeController.sponsoredPosts[adIndex]);
+          if (adIndex < _homeController.feedSponsored.length) {
+            return _sponsoredCard(_homeController.feedSponsored[adIndex]);
           }
         }
 

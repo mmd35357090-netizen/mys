@@ -419,9 +419,10 @@ class NetworkConstantsUtil {
 
   // ---------- routes added by later features (names match the server's UrlRule list) ----------
   // friends
-  static String myFriends = 'followers/my-friends?per-page=20';
+  static String myFriends =
+      'followers/my-friends?per-page=20&expand=followerUserDetail,followerUserDetail.isFollowing,followerUserDetail.isFollower,followerUserDetail.subscriptionPlanUser,followerUserDetail.userLiveDetail';
   static String mySentFollowRequests =
-      'followers/my-following-request?per-page=20';
+      'followers/my-following-request?per-page=20&expand=followingUserDetail,followingUserDetail.isFollowing,followingUserDetail.isFollower,followingUserDetail.subscriptionPlanUser,followingUserDetail.userLiveDetail';
   static String cancelSentFollowRequest = 'followers/cancel-request';
 
   // wallet / coins

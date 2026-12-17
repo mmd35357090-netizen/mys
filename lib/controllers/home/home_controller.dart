@@ -10,6 +10,7 @@ import '../../model/gift_model.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import '../../screens/add_on/model/polls_model.dart';
 import '../../model/post_model.dart';
+import '../../model/post_promotion_model.dart';
 import '../../screens/settings_menu/settings_controller.dart';
 import 'dart:async';
 
@@ -32,6 +33,14 @@ class HomeController extends GetxController {
   RxList<GiftModel> timelineGift = <GiftModel>[].obs;
   RxList<int> positions = <int>[].obs;
   RxList<PostModel> sponsoredPosts = <PostModel>[].obs;
+
+  // boosted posts by where the advertiser wants them shown
+  List<PostModel> get feedSponsored =>
+      sponsoredPosts.where((p) => p.showsIn(PromotionPlacement.feed)).toList();
+  List<PostModel> get reelSponsored =>
+      sponsoredPosts.where((p) => p.showsIn(PromotionPlacement.reels)).toList();
+  List<PostModel> get exploreSponsored =>
+      sponsoredPosts.where((p) => p.showsIn(PromotionPlacement.explore)).toList();
 
   RxList<BannerAd> bannerAds = <BannerAd>[].obs;
 
@@ -155,13 +164,13 @@ selectSegment(int index) {
           subHeading: podcastString.tr,
           linkType: QuickLinkType.podcast));
     }
-    // Reels has its own big button in the bottom menu, so this place now holds the AI assistant
-    // (switched on or off from the admin panel, AI Manager)
-    quickLinks.add(QuickLink(
-        icon: 'assets/explore/chatGPT.png',
-        heading: 'AI assistant',
-        subHeading: 'Ask about the app',
-        linkType: QuickLinkType.chatGPT));
+    if (_settingsController.setting.value!.enableReel) {
+      quickLinks.add(QuickLink(
+          icon: 'assets/explore/reel.png',
+          heading: reelString.tr,
+          subHeading: reelString.tr,
+          linkType: QuickLinkType.reel));
+    }
     if (_settingsController.setting.value!.enableEvents) {
       quickLinks.add(QuickLink(
           icon: 'assets/explore/event.png',
@@ -175,6 +184,13 @@ selectSegment(int index) {
           heading: datingString.tr,
           subHeading: datingString.tr,
           linkType: QuickLinkType.dating));
+    }
+    if (!_settingsController.setting.value!.enableChatGPT) {
+      quickLinks.add(QuickLink(
+          icon: 'assets/explore/chatGPT.png',
+          heading: chatGPT.tr,
+          subHeading: eventString.tr,
+          linkType: QuickLinkType.chatGPT));
     }
     if (_settingsController.setting.value!.enableFundRaising) {
       quickLinks.add(QuickLink(
@@ -273,10 +289,11 @@ void getPosts({required VoidCallback callback}) async {
     }
 
     PostApi.getPosts(
-      isFollowing: selectedSegment.value == 2
+      isFollowing: selectedSegment.value >= 2
           ? null
           : postSearchQuery.isFollowing,
       isVideo: selectedSegment.value == 2 ? 1 : null,
+      isPremium: selectedSegment.value == 3 ? 1 : null,
       isRecent: postSearchQuery.isRecent,
       page: postsDataWrapper.page,
       resultCallback: (result, metadata) {

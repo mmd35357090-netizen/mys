@@ -40,7 +40,7 @@ class PromotionController extends GetxController {
   String get currency => pricing.value?.currencySymbol ?? '\$';
   int get minDailyBudget => pricing.value?.minDailyBudget ?? 1;
   int get maxDailyBudget => pricing.value?.maxDailyBudget ?? 1000;
-  int get minDuration => pricing.value?.minDuration ?? 2;
+  int get minDuration => pricing.value?.minDuration ?? 1;
   int get maxDuration => pricing.value?.maxDuration ?? 30;
   List<String> actionButtons = [
     learnMore.tr,
@@ -373,6 +373,17 @@ class PromotionController extends GetxController {
     order.dailyBudget = val.roundToDouble();
     update();
     refreshEstimate();
+  }
+
+  // choose where the boost is shown; at least one place always stays selected
+  togglePlacement(String key) {
+    final list = order.placements;
+    if (list.contains(key)) {
+      if (list.length > 1) list.remove(key);
+    } else {
+      list.add(key);
+    }
+    update();
   }
 
   setBudgetDurationRange(int val) {

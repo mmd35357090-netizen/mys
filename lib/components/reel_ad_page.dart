@@ -60,7 +60,7 @@ class ReelAdPage extends StatelessWidget {
 
     List sponsored = [];
     try {
-      sponsored = Get.find<HomeController>().sponsoredPosts.toList();
+      sponsored = Get.find<HomeController>().reelSponsored;
     } catch (_) {}
     final bool haveOwn = own && sponsored.isNotEmpty;
 

@@ -1,7 +1,9 @@
 import 'package:foap/helper/imports/common_import.dart';
 
 import '../../../controllers/post/promotion_controller.dart';
+import '../../../model/post_promotion_model.dart';
 import 'promotion_estimate_card.dart';
+import 'promotion_placement.dart';
 import 'promotion_ui.dart';
 
 class PromotionBudgetScreen extends StatelessWidget {
@@ -59,7 +61,7 @@ class PromotionBudgetScreen extends StatelessWidget {
                         color: Colors.white, weight: TextWeight.bold),
                     const SizedBox(height: 4),
                     BodyMediumText(
-                        '${boostOverLabel.tr} ${order.duration} ${daysString.tr}',
+                        '${boostOverLabel.tr} ${order.duration} ${promotionDaysText(order.duration)}',
                         color: Colors.white.withValues(alpha: 0.9)),
                   ]),
                 ),
@@ -93,7 +95,7 @@ class PromotionBudgetScreen extends StatelessWidget {
                             child: Column(children: [
                               _titleWithValue(
                                   durationString.tr,
-                                  '${daysValue.toInt()} ${daysString.tr}',
+                                  '${daysValue.toInt()} ${promotionDaysText(daysValue.toInt())}',
                                   Icons.event_rounded),
                               addSlider(
                                   context,
@@ -101,13 +103,14 @@ class PromotionBudgetScreen extends StatelessWidget {
                                     min: minDays,
                                     max: maxDays,
                                     value: daysValue,
-                                    label: '${daysValue.toInt()} ${daysString.tr}',
+                                    label: '${daysValue.toInt()} ${promotionDaysText(daysValue.toInt())}',
                                     divisions: (maxDays - minDays).toInt(),
                                     onChanged: (value) => _promotionController
                                         .setBudgetDurationRange(value.toInt()),
                                   )),
                             ]),
                           ),
+                          const PromotionPlacementCard(),
                           PromotionEstimateCard().hP16.tP16,
                         ]).tP8,
                   ),

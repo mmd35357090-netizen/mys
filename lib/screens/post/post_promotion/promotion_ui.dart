@@ -107,3 +107,10 @@ Widget promotionIconBubble(IconData icon, Color color, {double size = 46}) {
     child: Icon(icon, color: color, size: size * 0.5),
   );
 }
+
+/// "1 day" / "2 days" (keeps the translated word for other counts)
+String promotionDaysText(int n) {
+  final String word = daysString.tr;
+  if (n == 1 && word == 'days') return 'day';
+  return word;
+}

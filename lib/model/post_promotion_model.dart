@@ -44,6 +44,8 @@ class PostPromotionModel {
   GoalType? type;
   String? url;
   String? urlText;
+  // where the boost may be shown: comma list of feed, reels, explore
+  String placement = 'feed,reels,explore';
 
   PostPromotionModel();
 
@@ -55,7 +57,25 @@ class PostPromotionModel {
     model.type = goalTypeFromCode(json['type']);
     model.url = json['url'];
     model.urlText = json['url_text'];
+    final p = (json['placement'] ?? '').toString().trim();
+    if (p.isNotEmpty) model.placement = p;
     return model;
+  }
+}
+
+/// Placement keys used by boosts.
+class PromotionPlacement {
+  static const String feed = 'feed';
+  static const String reels = 'reels';
+  static const String explore = 'explore';
+  static const List<String> all = [feed, reels, explore];
+}
+
+extension PromotedPostPlacement on PostModel {
+  /// true when this boosted post may be shown in [place] (a post without placement info shows everywhere)
+  bool showsIn(String place) {
+    final p = postPromotionData?.placement ?? 'feed,reels,explore';
+    return p.split(',').map((e) => e.trim()).contains(place);
   }
 }
 
@@ -76,7 +96,10 @@ class PostPromotionOrderRequest {
   // double? tax;
 
   // double? grandAmount;
-  int duration = 2;
+  int duration = 1;
+
+  // where the boost is shown: feed, reels, explore (all three by default)
+  List<String> placements = List<String>.from(PromotionPlacement.all);
 
   List<Payment> payments = [];
 
@@ -91,6 +114,7 @@ class PostPromotionOrderRequest {
         "audience_id": audience?.id == null ? '' : audience?.id.toString(),
         "amount": dailyBudget.toString(),
         "duration": duration.toString(),
+        "placement": placements.join(','),
         "total_amount": totalAmount,
         "tax": gst.toString(),
         "grand_amount": grandTotalAmount.toString(),

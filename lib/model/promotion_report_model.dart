@@ -29,7 +29,7 @@ class PromotionPricing {
   double taxPercent = 18;
   int minDailyBudget = 1;
   int maxDailyBudget = 1000;
-  int minDuration = 2;
+  int minDuration = 1;
   int maxDuration = 30;
   double pricePerView = 0;
   bool autoApprove = true;
@@ -43,7 +43,8 @@ class PromotionPricing {
     model.taxPercent = _toDouble(json['tax_percent']);
     model.minDailyBudget = _toInt(json['min_daily_budget']);
     model.maxDailyBudget = _toInt(json['max_daily_budget']);
-    model.minDuration = _toInt(json['min_duration']);
+    // a boost can run for a single day
+    model.minDuration = 1;
     model.maxDuration = _toInt(json['max_duration']);
     model.pricePerView = _toDouble(json['price_per_view']);
     model.autoApprove = _toInt(json['auto_approve']) == 1;
@@ -53,7 +54,7 @@ class PromotionPricing {
       model.maxDailyBudget = 1000;
     }
     if (model.maxDuration <= model.minDuration) {
-      model.minDuration = 2;
+      model.minDuration = 1;
       model.maxDuration = 30;
     }
     return model;

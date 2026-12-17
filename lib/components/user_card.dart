@@ -205,8 +205,20 @@ class UserTile extends StatelessWidget {
             children: [
               UserAvatarView(
                 user: profile,
-                size: 30,
+                size: 46,
                 onTapHandler: () {
+                  // not live: just open the profile (liveCallDetail is null then)
+                  if (profile.liveCallDetail == null) {
+                    if (viewCallback == null) {
+                      Get.to(() => OtherUserProfile(
+                            userId: profile.id,
+                            user: profile,
+                          ));
+                    } else {
+                      viewCallback!();
+                    }
+                    return;
+                  }
                   LiveModel live = LiveModel();
                   live.channelName = profile.liveCallDetail!.channelName;
                   live.mainHostUserDetail = profile;

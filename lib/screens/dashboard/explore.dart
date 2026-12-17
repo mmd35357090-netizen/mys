@@ -1,4 +1,5 @@
 import 'package:foap/helper/imports/common_import.dart';
+import '../../components/explore_sponsored.dart';
 import '../../components/sm_tab_bar.dart';
 import '../../controllers/misc/explore_controller.dart';
 import '../../controllers/post/post_controller.dart';
@@ -101,8 +102,15 @@ class _ExploreState extends State<Explore> {
                                   )
                                 ],
                               )
-                            : QuickLinkWidget(
-                                callback: () {},
+                            : Column(
+                                children: [
+                                  const ExploreSponsoredPost(),
+                                  Expanded(
+                                    child: QuickLinkWidget(
+                                      callback: () {},
+                                    ),
+                                  ),
+                                ],
                               )))),
               ],
             )),

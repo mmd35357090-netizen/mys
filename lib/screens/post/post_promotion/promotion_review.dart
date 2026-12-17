@@ -2,6 +2,7 @@ import 'package:foap/helper/imports/common_import.dart';
 import '../../../controllers/post/promotion_controller.dart';
 import '../../../model/post_promotion_model.dart';
 import 'promotion_estimate_card.dart';
+import 'promotion_placement.dart';
 import 'promotion_ui.dart';
 
 class PromotionReviewScreen extends StatelessWidget {
@@ -40,6 +41,8 @@ class PromotionReviewScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           adPreview(order).hP16.bP16,
+                          const PromotionPlacementCard(),
+                          const SizedBox(height: 12),
                           addReviewTile(
                                   adGoal.tr,
                                   promotionGoalText(goalTypeCode(order.goalType)))
@@ -51,7 +54,7 @@ class PromotionReviewScreen extends StatelessWidget {
                                       : '${order.audience!.name} | ${_promotionController.audienceSelectedInfo.value}')
                               .hP16,
                           addReviewTile(budgetDuration.tr,
-                                  '$currency${order.totalAmount.toInt()} ${boostOverLabel.tr} ${order.duration} ${daysString.tr}')
+                                  '$currency${order.totalAmount.toInt()} ${boostOverLabel.tr} ${order.duration} ${promotionDaysText(order.duration)}')
                               .hP16,
                           PromotionEstimateCard().hP16.bP16,
                           divider(
@@ -105,9 +108,11 @@ class PromotionReviewScreen extends StatelessWidget {
   Widget adPreview(dynamic order) {
     final post = order.post;
     String? imageUrl;
+    bool isVideo = false;
     if (post != null && post.gallery.isNotEmpty) {
       final g = post.gallery.first;
-      imageUrl = (g.mediaType == 2 ? g.videoThumbnail : g.filePath);
+      isVideo = g.mediaType == 2;
+      imageUrl = (isVideo ? g.videoThumbnail : g.filePath);
     }
     final GoalType? goal = order.goalType;
     final bool hasOwnText =
@@ -126,52 +131,150 @@ class PromotionReviewScreen extends StatelessWidget {
                 ? sendMessagesString.tr
                 : viewProfileString.tr;
     final String caption = post == null ? '' : post.postTitle;
+    final String who = post == null
+        ? ''
+        : ((post.user.name ?? '').toString().trim().isNotEmpty
+            ? post.user.name.toString()
+            : post.user.userName.toString());
+    final Color c = AppColorConstants.themeColor;
 
     return Container(
       decoration: BoxDecoration(
-        border: Border.all(color: AppColorConstants.dividerColor),
-        borderRadius: BorderRadius.circular(10),
+        color: AppColorConstants.cardColor,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+            color: AppColorConstants.dividerColor.withValues(alpha: 0.6)),
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.06),
+              blurRadius: 16,
+              offset: const Offset(0, 6))
+        ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // header: who is advertising
         Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
           child: Row(children: [
+            if (post != null)
+              UserAvatarView(
+                  user: post.user,
+                  size: 42,
+                  hideLiveIndicator: true,
+                  hideOnlineIndicator: true),
+            if (post != null) const SizedBox(width: 10),
             Expanded(
-                child: Heading6Text(post?.user.userName ?? '',
-                    weight: TextWeight.semiBold)),
-            BodySmallText(sponsoredString.tr,
-                color: AppColorConstants.subHeadingTextColor),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Heading6Text(who,
+                        maxLines: 1, weight: TextWeight.semiBold),
+                    Row(children: [
+                      BodySmallText(sponsoredString.tr,
+                          weight: TextWeight.semiBold,
+                          color: AppColorConstants.subHeadingTextColor),
+                      const SizedBox(width: 4),
+                      Icon(Icons.public,
+                          size: 12,
+                          color: AppColorConstants.subHeadingTextColor),
+                    ]),
+                  ]),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                  color: c.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(20)),
+              child: BodySmallText('Ad preview',
+                  weight: TextWeight.semiBold, color: c),
+            ),
           ]),
         ),
-        if (imageUrl != null && imageUrl.isNotEmpty)
-          CachedNetworkImage(
-              imageUrl: imageUrl,
-              height: 180,
-              width: double.infinity,
-              fit: BoxFit.cover,
-              errorWidget: (c, u, e) =>
-                  const SizedBox(height: 180, child: Icon(Icons.error))),
         if (caption.isNotEmpty)
           Padding(
-              padding: const EdgeInsets.all(10),
-              child: BodyMediumText(caption, maxLines: 2)),
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+              child: BodyMediumText(caption, maxLines: 3)),
+        // media: a square, fully visible picture
+        if (imageUrl != null && imageUrl.isNotEmpty)
+          AspectRatio(
+            aspectRatio: 1,
+            child: Stack(fit: StackFit.expand, children: [
+              Container(color: AppColorConstants.backgroundColor),
+              CachedNetworkImage(
+                  imageUrl: imageUrl,
+                  fit: BoxFit.cover,
+                  errorWidget: (cx, u, e) =>
+                      const Center(child: Icon(Icons.image_not_supported))),
+              if (isVideo)
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        shape: BoxShape.circle),
+                    child: const Icon(Icons.play_arrow_rounded,
+                        color: Colors.white, size: 34),
+                  ),
+                ),
+            ]),
+          ),
+        // call to action bar
         if (buttonText.isNotEmpty)
-        Container(
-          decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [
-            AppColorConstants.themeColor,
-            AppColorConstants.themeColor.withValues(alpha: 0.78)
-          ])),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                BodyLargeText(buttonText,
-                    color: Colors.white, weight: TextWeight.semiBold),
-                const Icon(Icons.arrow_forward_ios,
-                    size: 18, color: Colors.white),
-              ]),
+          Container(
+            color: c.withValues(alpha: 0.07),
+            padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+            child: Row(children: [
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      BodySmallText(
+                          promotionGoalText(goalTypeCode(goal)),
+                          color: AppColorConstants.subHeadingTextColor),
+                      BodyMediumText(who,
+                          maxLines: 1, weight: TextWeight.semiBold),
+                    ]),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                        colors: [c, c.withValues(alpha: 0.8)]),
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                          color: c.withValues(alpha: 0.3),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3))
+                    ]),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  BodyMediumText(buttonText,
+                      color: Colors.white, weight: TextWeight.bold),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.arrow_forward_rounded,
+                      size: 18, color: Colors.white),
+                ]),
+              ),
+            ]),
+          ),
+        // like / comment / share row, faded (preview only)
+        Opacity(
+          opacity: 0.45,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+            child: Row(children: [
+              Icon(Icons.favorite_border_rounded,
+                  size: 22, color: AppColorConstants.mainTextColor),
+              const SizedBox(width: 18),
+              Icon(Icons.mode_comment_outlined,
+                  size: 22, color: AppColorConstants.mainTextColor),
+              const SizedBox(width: 18),
+              Icon(Icons.share_outlined,
+                  size: 22, color: AppColorConstants.mainTextColor),
+            ]),
+          ),
         ),
       ]),
     );

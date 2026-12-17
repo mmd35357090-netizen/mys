@@ -308,9 +308,13 @@ class _UserListTabState extends State<_UserListTab>
         onRefresh: _refresh,
         child: ListView(children: [
           const SizedBox(height: 120),
-          Center(
-              child: BodyLargeText(widget.emptyText,
-                  color: AppColorConstants.subHeadingTextColor)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Center(
+                child: BodyLargeText(widget.emptyText,
+                    textAlign: TextAlign.center,
+                    color: AppColorConstants.subHeadingTextColor)),
+          ),
         ]),
       );
     }
