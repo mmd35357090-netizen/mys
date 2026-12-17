@@ -11,6 +11,7 @@ import 'package:foap/screens/home_feed/story_uploader.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
 import '../../components/post_card/post_card.dart';
 import '../../components/feed_native_ad.dart';
+import '../../components/people_you_may_know.dart';
 import '../../controllers/post/add_post_controller.dart';
 import '../../controllers/live/agora_live_controller.dart';
 import '../../controllers/home/home_controller.dart';
@@ -289,6 +290,13 @@ Widget postsView() {
         if (index < offset) return const SizedBox(height: 2);
         // index of the post just above this separator
         final int postAbove = index - offset;
+        // "People you may know" strip after the 3rd post (All tab only)
+        if (postAbove == 2 && _homeController.selectedSegment.value == 0) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: PeopleYouMayKnow(key: ValueKey('people_you_may_know')),
+          );
+        }
         if (ownOn && postAbove >= 1 && (postAbove - 1) % 5 == 0) {
           final int adIndex = (postAbove - 1) ~/ 5;
           if (adIndex < _homeController.sponsoredPosts.length) {

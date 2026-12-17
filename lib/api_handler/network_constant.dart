@@ -443,10 +443,10 @@ class NetworkConstantsUtil {
   static String creatorDashboard = 'creator-pool/dashboard';
 
   // dating
-  static String datingRewind = 'datings/rewind';
+  static String datingRewind = 'datings/profile-action-rewind';
   static String datingBoost = 'datings/boost';
   static String datingPause = 'datings/pause';
-  static String datingStatus = 'datings/status';
+  static String datingStatus = 'datings/dating-status';
   static String datingProfilePhotos = 'datings/profile-photos?user_id=';
   static String datingPackages = 'datings/subscription-package';
   static String subscribeDatingPackage = 'datings/subscribe-package';

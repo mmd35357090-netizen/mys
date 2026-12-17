@@ -221,21 +221,7 @@ class UserTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        BodyLargeText(
-                          profile.userName,
-                          // weight: TextWeight.regular,
-                          maxLines: 1,
-                        ),
-                        if (profile.isVerified) verifiedUserTag()
-                      ],
-                    ).bP4,
-                    profile.country != null
-                        ? BodyMediumText(
-                            '${profile.city!}, ${profile.country!}',
-                          )
-                        : Container()
+                    UserNameLines(profile: profile)
                   ],
                 ).hP8,
               ),
@@ -586,21 +572,7 @@ class InviteUserTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        BodyLargeText(
-                          profile.userName,
-                          // weight: TextWeight.regular,
-                          maxLines: 1,
-                        ),
-                        if (profile.isVerified) verifiedUserTag()
-                      ],
-                    ).bP4,
-                    profile.country != null
-                        ? BodyMediumText(
-                            '${profile.city!}, ${profile.country!}',
-                          )
-                        : Container()
+                    UserNameLines(profile: profile)
                   ],
                 ).hP8,
               ),
@@ -662,20 +634,7 @@ class RelationUserTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      BodyLargeText(
-                        profile.userName,
-                        weight: TextWeight.bold,
-                      ),
-                      if (profile.isVerified) verifiedUserTag()
-                    ],
-                  ).bP4,
-                  profile.country != null
-                      ? BodyMediumText(
-                          '${profile.city!}, ${profile.country!}',
-                        )
-                      : Container()
+                  UserNameLines(profile: profile)
                 ],
               ).hp(DesignConstants.horizontalPadding),
             ),
@@ -1152,21 +1111,7 @@ class FollowRequestSenderUserTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        BodyLargeText(
-                          profile.userName,
-                          // weight: TextWeight.regular,
-                          maxLines: 1,
-                        ),
-                        if (profile.isVerified) verifiedUserTag()
-                      ],
-                    ).bP4,
-                    profile.country != null
-                        ? BodyMediumText(
-                            '${profile.city!}, ${profile.country!}',
-                          )
-                        : Container()
+                    UserNameLines(profile: profile)
                   ],
                 ).hP8,
               ),
@@ -1359,6 +1304,59 @@ class CollaboratorTile extends StatelessWidget {
               onPress: () {
                 removeCallback();
               })
+      ],
+    );
+  }
+}
+
+
+/// Display name (bold) with the @username under it, so people with the same or
+/// similar names can be told apart. Falls back to the username when the user
+/// has no display name. Location is shown only when city/country exist.
+class UserNameLines extends StatelessWidget {
+  final UserModel profile;
+
+  const UserNameLines({super.key, required this.profile});
+
+  @override
+  Widget build(BuildContext context) {
+    final String fullName = (profile.name ?? '').trim();
+    final String handle = profile.userName.trim();
+    final bool hasName = fullName.isNotEmpty;
+    final String title = hasName ? fullName : handle;
+    final String city = (profile.city ?? '').trim();
+    final String country = (profile.country ?? '').trim();
+    final String place = city.isNotEmpty && country.isNotEmpty
+        ? '$city, $country'
+        : (country.isNotEmpty ? country : city);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Flexible(
+              child: BodyLargeText(
+                title,
+                weight: TextWeight.bold,
+                maxLines: 1,
+              ),
+            ),
+            if (profile.isVerified) verifiedUserTag(),
+          ],
+        ),
+        if (hasName && handle.isNotEmpty && handle != fullName)
+          BodyMediumText(
+            '@$handle',
+            maxLines: 1,
+            color: AppColorConstants.subHeadingTextColor,
+          ).tP4,
+        if (place.isNotEmpty)
+          BodyMediumText(
+            place,
+            maxLines: 1,
+            color: AppColorConstants.subHeadingTextColor,
+          ).tP4,
       ],
     );
   }
