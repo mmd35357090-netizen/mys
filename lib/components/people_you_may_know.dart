@@ -105,7 +105,7 @@ class _PeopleYouMayKnowState extends State<PeopleYouMayKnow> {
                           color: AppColorConstants.mainTextColor)),
                 ),
                 GestureDetector(
-                  onTap: () => Get.to(() => const FriendsScreen()),
+                  onTap: () => Get.to(() => const FriendsScreen(initialTab: 4)),
                   child: Text(seeAllString.tr,
                       style: TextStyle(
                           fontSize: 14,
