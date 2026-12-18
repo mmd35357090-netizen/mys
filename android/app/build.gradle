@@ -94,11 +94,14 @@ android {
         }
     }
 
-  //  packaging {
-  //      jniLibs {
-  //          excludes += ['**/x86_64/**', '**/x86/**', '**/armeabi-v7a/**', '**/armeabi/**']
-  //      }
-  //  }
+    def isBundleBuild = gradle.startParameter.taskNames.any { it.toLowerCase().contains('bundle') }
+    if (!isBundleBuild) {
+        packaging {
+            jniLibs {
+                excludes += ['**/x86_64/**', '**/x86/**', '**/armeabi-v7a/**', '**/armeabi/**']
+            }
+        }
+    }
   
 
     androidResources {

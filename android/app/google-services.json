@@ -15,6 +15,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "559111651319-je0bkgt2drjjsrkj4ahqh6hfca9nl2g9.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.connect.to.friends",
+            "certificate_hash": "e0feb250f67f328558754ce430ebe4ac1ac7d847"
+          }
+        },
+        {
           "client_id": "559111651319-pp5mo24ito5489cenkvqoga4fgs3a6o4.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
