@@ -79,7 +79,8 @@ jobs:
       # Release APK - Split per ABI
       - name: Build Release APK
         if: ${{ inputs.build_type == 'release' }}
-        run: flutter build apk --release
+        
+        run: flutter build apk --release --target-platform android-arm64
 
       # Release App Bundle
       - name: Build Release App Bundle
