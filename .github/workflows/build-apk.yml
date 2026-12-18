@@ -81,6 +81,13 @@ jobs:
         if: ${{ inputs.build_type == 'release' }}
         
         run: flutter build apk --release --target-platform android-arm64
+      - name: Biggest files inside the APK
+        if: ${{ inputs.build_type == 'release' }}
+        continue-on-error: true
+        run: |
+          F=build/app/outputs/flutter-apk/app-release.apk
+          echo "### Biggest files inside the APK" >> $GITHUB_STEP_SUMMARY
+          unzip -l "$F" | sort -k1 -n -r | head -25 | tee -a $GITHUB_STEP_SUMMARY
 
       # Release App Bundle
       - name: Build Release App Bundle
