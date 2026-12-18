@@ -4,6 +4,7 @@ import '../../util/ad_gate.dart';
 import 'package:foap/helper/imports/common_import.dart';
 import 'package:foap/helper/imports/models.dart';
 import 'package:video_player/video_player.dart';
+import 'package:foap/util/keep_awake.dart';
 
 bool isMute = false;
 
@@ -405,6 +406,7 @@ class _VideoPostTileState extends State<VideoPostTile> {
     videoPlayerController = null;
     initialized = false;
     if (old != null) {
+      KeepAwake.unwatch(old);
       old.pause();
       old.dispose();
     }
@@ -418,6 +420,7 @@ class _VideoPostTileState extends State<VideoPostTile> {
         ? VideoPlayerController.file(File(widget.url))
         : VideoPlayerController.networkUrl(Uri.parse(widget.url));
     videoPlayerController = controller;
+    KeepAwake.watch(controller);
     controller.initialize().then((_) {
       if (!mounted || videoPlayerController != controller) return;
       controller.setVolume(isMute ? 0 : 1);

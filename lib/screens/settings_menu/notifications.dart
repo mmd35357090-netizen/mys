@@ -8,6 +8,7 @@ import '../competitions/competition_detail_screen.dart';
 import '../post/single_post_detail.dart';
 import '../profile/follow_requests.dart';
 import '../profile/other_user_profile.dart';
+import '../../manager/notification_pages.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -327,6 +328,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             competitionId: competitionId,
             refreshPreviousScreen: () {},
           ));
+    } else {
+      notificationPageFor(notification.rawType, notification.refId)
+          .then((page) {
+        if (page != null) Get.to(() => page);
+      });
     }
   }
 }

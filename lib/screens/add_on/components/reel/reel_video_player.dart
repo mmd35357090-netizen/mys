@@ -7,6 +7,7 @@ import 'package:foap/helper/number_extension.dart';
 import 'package:foap/screens/home_feed/comments_screen.dart';
 import 'package:foap/screens/live/gifts_list.dart';
 import 'package:video_player/video_player.dart';
+import 'package:foap/util/keep_awake.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import '../../../profile/other_user_profile.dart';
 
@@ -459,11 +460,13 @@ class _ReelVideoPlayerState extends State<ReelVideoPlayer> {
 
   prepareVideo({required String url}) {
     if (videoPlayerController != null) {
+      KeepAwake.unwatch(videoPlayerController!);
       videoPlayerController!.pause();
     }
 
     videoPlayerController =
         VideoPlayerController.networkUrl(Uri.parse(url));
+    KeepAwake.watch(videoPlayerController!);
 
     initializeVideoPlayerFuture =
         videoPlayerController!.initialize().then((_) {
@@ -508,6 +511,7 @@ class _ReelVideoPlayerState extends State<ReelVideoPlayer> {
   }
 
   clear() {
+    KeepAwake.unwatch(videoPlayerController!);
     videoPlayerController!.pause();
     videoPlayerController!.dispose();
   }

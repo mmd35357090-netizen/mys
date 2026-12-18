@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:chewie/chewie.dart';
 import 'package:foap/helper/imports/common_import.dart';
 import 'package:video_player/video_player.dart';
+import 'package:foap/util/keep_awake.dart';
 
 import '../../components/post_card/video_widget.dart';
 import '../../manager/file_manager.dart';
@@ -279,6 +280,7 @@ class _PlayVideoControllerState extends State<PlayVideoController> {
 
   prepareVideo({required String url, required bool isLocalFile}) {
     if (videoPlayerController != null) {
+      KeepAwake.unwatch(videoPlayerController!);
       videoPlayerController!.pause();
     }
     if (isLocalFile) {
@@ -286,6 +288,7 @@ class _PlayVideoControllerState extends State<PlayVideoController> {
     } else {
       videoPlayerController = VideoPlayerController.networkUrl(Uri.parse(url));
     }
+    KeepAwake.watch(videoPlayerController!);
 
     initializeVideoPlayerFuture = videoPlayerController!.initialize().then((_) {
       setState(() {});
@@ -343,6 +346,7 @@ class _PlayVideoControllerState extends State<PlayVideoController> {
   }
 
   clear() {
+    KeepAwake.unwatch(videoPlayerController!);
     videoPlayerController!.pause();
     videoPlayerController!.dispose();
     videoPlayerController!.removeListener(checkVideoProgress);

@@ -1,6 +1,7 @@
 import 'package:chewie/chewie.dart';
 import 'package:foap/helper/imports/common_import.dart';
 import 'package:video_player/video_player.dart';
+import 'package:foap/util/keep_awake.dart';
 import '../controllers/tv/live_tv_streaming_controller.dart';
 import '../model/live_tv_model.dart';
 import '../screens/settings_menu/settings_controller.dart';
@@ -205,10 +206,12 @@ class _SocialifiedVideoPlayerState extends State<SocialifiedVideoPlayer> {
 
   prepareVideo({required String url}) {
     if (videoPlayerController != null) {
+      KeepAwake.unwatch(videoPlayerController!);
       videoPlayerController!.pause();
     }
 
     videoPlayerController = VideoPlayerController.networkUrl(Uri.parse(url));
+    KeepAwake.watch(videoPlayerController!);
 
     initializeVideoPlayerFuture = videoPlayerController!.initialize().then((_) {
       setState(() {});
@@ -263,6 +266,7 @@ class _SocialifiedVideoPlayerState extends State<SocialifiedVideoPlayer> {
   }
 
   clear() {
+    KeepAwake.unwatch(videoPlayerController!);
     videoPlayerController!.pause();
     videoPlayerController!.dispose();
     // videoPlayerController!.removeListener(checkVideoProgress);
