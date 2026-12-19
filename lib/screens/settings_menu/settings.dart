@@ -119,15 +119,19 @@ class _SettingsState extends State<Settings> {
                           const Color(0xFF22C55E), helpString.tr, () {
                         Get.to(() => const HelpScreen());
                       }),
-                      if (_settingsController.setting.value!.iosAppLink !=
-                              null ||
-                          _settingsController.setting.value!.androidAppLink !=
-                              null)
-                        _tile(Icons.ios_share_rounded, const Color(0xFF3B82F6),
-                            shareString.tr, () {
-                          Share.share(
-                              '${installThisCoolAppString.tr}\n${_settingsController.setting.value!.iosAppLink ?? ''}\n ${_settingsController.setting.value!.androidAppLink ?? ''}');
-                        }),
+                      _tile(Icons.ios_share_rounded, const Color(0xFF3B82F6),
+                          shareString.tr, () {
+                        final s = _settingsController.setting.value;
+                        String valid(String? v) =>
+                            (v != null && v.startsWith('http')) ? v : '';
+                        final play = valid(s?.androidAppLink).isNotEmpty
+                            ? valid(s?.androidAppLink)
+                            : 'https://play.google.com/store/apps/details?id=com.connect.to.friends';
+                        Share.share(
+                            'Join me on Connect to Friends - share moments, chat, go live and meet new people.\n\n'
+                            'Get the app: $play\n'
+                            'Website: https://connecttofriends.com');
+                      }),
                     ]),
                     _section('Legal', [
                       _tile(Icons.privacy_tip_outlined, const Color(0xFF6366F1),

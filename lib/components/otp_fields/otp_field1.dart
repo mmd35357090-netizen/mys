@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:foap/helper/imports/common_import.dart';
 
 class OTPFieldViewConstants {
@@ -22,6 +23,10 @@ class PinTheme {
   PinTheme({this.width, this.height, this.textStyle, this.decoration});
 }
 
+/// OTP input: one digit per box, supports paste of the whole code
+/// (the digits are spread over all boxes), numeric only, digits never clipped.
+/// [onChanged] receives the whole code typed so far, [onSubmitted] is called
+/// every time all boxes are filled.
 class OTPFieldView extends StatefulWidget {
   final PinTheme? defaultPinTheme;
   final PinTheme? currentFocusFieldTheme;
@@ -61,6 +66,7 @@ class OTPFieldView extends StatefulWidget {
 class _OTPFieldViewState extends State<OTPFieldView> {
   late List<TextEditingController> controllers;
   late List<FocusNode> focusNodes;
+  late List<String> previous;
 
   int numberOfFields = OTPFieldViewConstants.length;
 
@@ -70,8 +76,17 @@ class _OTPFieldViewState extends State<OTPFieldView> {
     numberOfFields = widget.length ?? OTPFieldViewConstants.length;
     controllers =
         List.generate(numberOfFields, (index) => TextEditingController());
-    focusNodes = List.generate(numberOfFields, (index) => FocusNode());
-    focusNodes.first.requestFocus();
+    focusNodes = List.generate(numberOfFields, (index) {
+      final node = FocusNode();
+      node.addListener(() {
+        if (mounted) setState(() {});
+      });
+      return node;
+    });
+    previous = List.filled(numberOfFields, '');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) focusNodes.first.requestFocus();
+    });
   }
 
   @override
@@ -85,139 +100,132 @@ class _OTPFieldViewState extends State<OTPFieldView> {
     super.dispose();
   }
 
+  void _setBox(int i, String v) {
+    controllers[i].value = TextEditingValue(
+        text: v, selection: TextSelection.collapsed(offset: v.length));
+    previous[i] = v;
+  }
+
+  void _onFieldChanged(int index, String raw) {
+    final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    final prev = previous[index];
+
+    if (digits.isEmpty) {
+      _setBox(index, '');
+      if (index > 0) focusNodes[index - 1].requestFocus();
+    } else if (digits.length == 1) {
+      _setBox(index, digits);
+      if (index < numberOfFields - 1) focusNodes[index + 1].requestFocus();
+    } else if (prev.isNotEmpty && digits.length == 2) {
+      // typed a new digit into an already filled box: keep the new one
+      final typed = digits.startsWith(prev) ? digits[1] : digits[0];
+      _setBox(index, typed);
+      if (index < numberOfFields - 1) focusNodes[index + 1].requestFocus();
+    } else {
+      // pasted a code: spread over the boxes
+      int start = digits.length >= numberOfFields ? 0 : index;
+      int last = start;
+      for (int k = 0; k < digits.length && start + k < numberOfFields; k++) {
+        _setBox(start + k, digits[k]);
+        last = start + k;
+      }
+      if (index != start) {
+        // the box that received the paste may hold stale text
+        if (index < start) _setBox(index, '');
+      }
+      final next = last < numberOfFields - 1 ? last + 1 : last;
+      focusNodes[next].requestFocus();
+    }
+
+    setState(() {});
+    final otp = _getOTP();
+    widget.onChanged?.call(otp);
+    if (otp.length == numberOfFields) {
+      widget.onSubmitted.call(otp);
+    }
+  }
+
+  PinTheme? _themeFor(int index) {
+    if (focusNodes[index].hasFocus) {
+      return widget.currentFocusFieldTheme ?? widget.defaultPinTheme;
+    }
+    if (controllers[index].text.isNotEmpty) {
+      return widget.submittedPinTheme ?? widget.defaultPinTheme;
+    }
+    return widget.defaultPinTheme;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: widget.containerDecoration,
-      padding: widget.padding,
-      margin: widget.margin,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: List.generate(
-          numberOfFields,
-          (index) => Container(
-            width: _getWidth(index),
-            height: _getHeight(index),
-            decoration: _getBoxDecoration(index),
-            alignment: Alignment.center,
-            child: Center(
+    final sep = widget.separatorWidth ?? OTPFieldViewConstants.separatorWidth;
+    return LayoutBuilder(builder: (context, constraints) {
+      final wanted =
+          widget.defaultPinTheme?.width ?? OTPFieldViewConstants.width;
+      final available = constraints.maxWidth.isFinite
+          ? constraints.maxWidth
+          : (wanted + sep) * numberOfFields;
+      final boxWidth =
+          ((available - sep * (numberOfFields - 1)) / numberOfFields)
+              .clamp(30.0, wanted);
+      final boxHeight =
+          widget.defaultPinTheme?.height ?? OTPFieldViewConstants.height;
+
+      return Container(
+        decoration: widget.containerDecoration,
+        padding: widget.padding,
+        margin: widget.margin,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(numberOfFields, (index) {
+            final theme = _themeFor(index);
+            final focused = focusNodes[index].hasFocus;
+            BoxDecoration decoration = theme?.decoration ??
+                widget.defaultPinTheme?.decoration ??
+                OTPFieldViewConstants.decoration;
+            if (focused && widget.currentFocusFieldTheme == null) {
+              decoration = decoration.copyWith(
+                  border: Border.all(
+                      color: AppColorConstants.themeColor, width: 1.6));
+            }
+            final style = (theme?.textStyle ??
+                    widget.defaultPinTheme?.textStyle ??
+                    OTPFieldViewConstants.textStyle)
+                .copyWith(height: 1.2);
+            final textColor = style.color ?? AppColorConstants.mainTextColor;
+            return Container(
+              width: boxWidth,
+              height: boxHeight,
+              margin: EdgeInsets.only(
+                  right: index < numberOfFields - 1 ? sep : 0),
+              decoration: decoration,
+              alignment: Alignment.center,
               child: TextField(
                 controller: controllers[index],
                 focusNode: focusNodes[index],
                 textAlign: TextAlign.center,
-                style: _getTextFieldStyle(index),
+                textAlignVertical: TextAlignVertical.center,
+                style: style.copyWith(color: textColor),
                 obscureText: widget.obscureText ?? false,
                 keyboardType: widget.keyboardType,
-                maxLength: 1,
+                enableSuggestions: false,
+                autocorrect: false,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: const InputDecoration(
+                  isDense: true,
+                  isCollapsed: true,
+                  contentPadding: EdgeInsets.zero,
                   counterText: '',
                   border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
                 ),
-                onChanged: (value) {
-                  setState(() {});
-                  if (value.isNotEmpty && index < numberOfFields - 1) {
-                    focusNodes[index + 1].requestFocus();
-                  } else if (value.isEmpty && index > 0) {
-                    focusNodes[index - 1].requestFocus();
-                  }
-                  widget.onChanged?.call(value);
-                  if (value.isNotEmpty && index == numberOfFields - 1) {
-                    widget.onSubmitted.call(_getOTP());
-                  }
-                },
+                onChanged: (value) => _onFieldChanged(index, value),
               ),
-            ),
-          ).rp(index < numberOfFields - 1
-              ? widget.separatorWidth ??
-                  OTPFieldViewConstants.separatorWidth
-              : 0),
+            );
+          }),
         ),
-      ),
-    );
-  }
-
-  int get focusTextFieldIndex {
-    int index = focusNodes.indexWhere((element) => element.hasFocus);
-    return index == -1 ? 0 : index;
-  }
-
-  TextStyle? _getTextFieldStyle(int index) {
-    if (focusNodes[index].hasFocus || focusTextFieldIndex == index) {
-      return widget.currentFocusFieldTheme?.textStyle ??
-          widget.defaultPinTheme?.textStyle ??
-          OTPFieldViewConstants.textStyle;
-    } else if (index < (numberOfFields - 1) &&
-        controllers[index].text.isNotEmpty) {
-      return widget.submittedPinTheme?.textStyle ??
-          widget.defaultPinTheme?.textStyle ??
-          OTPFieldViewConstants.textStyle;
-    } else if (index == focusTextFieldIndex + 1) {
-      return widget.nextFieldTheme?.textStyle ??
-          widget.defaultPinTheme?.textStyle ??
-          OTPFieldViewConstants.textStyle;
-    } else {
-      return widget.defaultPinTheme?.textStyle ??
-          OTPFieldViewConstants.textStyle;
-    }
-  }
-
-  BoxDecoration? _getBoxDecoration(int index) {
-    if (focusNodes[index].hasFocus || focusTextFieldIndex == index) {
-      return widget.currentFocusFieldTheme?.decoration ??
-          widget.defaultPinTheme?.decoration ??
-          OTPFieldViewConstants.decoration;
-    } else if (index < (numberOfFields - 1) &&
-        controllers[index].text.isNotEmpty) {
-      return widget.submittedPinTheme?.decoration ??
-          widget.defaultPinTheme?.decoration ??
-          OTPFieldViewConstants.decoration;
-    } else if (index == focusTextFieldIndex + 1) {
-      return widget.nextFieldTheme?.decoration ??
-          widget.defaultPinTheme?.decoration ??
-          OTPFieldViewConstants.decoration;
-    } else {
-      return widget.defaultPinTheme?.decoration ??
-          OTPFieldViewConstants.decoration;
-    }
-  }
-
-  double? _getHeight(int index) {
-    if (focusNodes[index].hasFocus || focusTextFieldIndex == index) {
-      return widget.currentFocusFieldTheme?.height ??
-          widget.defaultPinTheme?.height ??
-          OTPFieldViewConstants.height;
-    } else if (index < (numberOfFields - 1) &&
-        controllers[index].text.isNotEmpty) {
-      return widget.submittedPinTheme?.height ??
-          widget.defaultPinTheme?.height ??
-          OTPFieldViewConstants.height;
-    } else if (index == focusTextFieldIndex + 1) {
-      return widget.submittedPinTheme?.height ??
-          widget.defaultPinTheme?.height ??
-          OTPFieldViewConstants.height;
-    } else {
-      return widget.defaultPinTheme?.height ??
-          OTPFieldViewConstants.height;
-    }
-  }
-
-  double? _getWidth(int index) {
-    if (focusNodes[index].hasFocus || focusTextFieldIndex == index) {
-      return widget.currentFocusFieldTheme?.width ??
-          widget.defaultPinTheme?.width ??
-          OTPFieldViewConstants.width;
-    } else if (index < (numberOfFields - 1) &&
-        controllers[index].text.isNotEmpty) {
-      return widget.submittedPinTheme?.width ??
-          widget.defaultPinTheme?.width ??
-          OTPFieldViewConstants.width;
-    } else if (index == focusTextFieldIndex + 1) {
-      return widget.submittedPinTheme?.width ??
-          widget.defaultPinTheme?.width ??
-          OTPFieldViewConstants.width;
-    } else {
-      return widget.defaultPinTheme?.width ?? OTPFieldViewConstants.width;
-    }
+      );
+    });
   }
 
   String _getOTP() {
