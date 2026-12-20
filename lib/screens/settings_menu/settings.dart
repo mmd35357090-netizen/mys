@@ -6,6 +6,7 @@ import 'package:foap/helper/imports/common_import.dart';
 import 'package:foap/helper/imports/setting_imports.dart';
 import 'package:foap/screens/post/saved_posts.dart';
 import 'package:foap/screens/post/post_promotion/promotion_campaigns.dart';
+import 'package:foap/screens/settings_menu/promo_credits/promo_credits_screen.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../controllers/misc/gift_controller.dart';
@@ -79,6 +80,10 @@ class _SettingsState extends State<Settings> {
                           const Color(0xFFEF4444), boostMyCampaigns.tr, () {
                         Get.to(() => const PromotionCampaignsScreen());
                       }),
+                      _tile(Icons.ondemand_video_rounded,
+                          const Color(0xFFF43F5E), 'Promo Credits', () {
+                        Get.to(() => const PromoCreditsScreen());
+                      }),
                     ]),
                     _section('Account & privacy', [
                       _tile(Icons.person_outline_rounded,
@@ -121,16 +126,8 @@ class _SettingsState extends State<Settings> {
                       }),
                       _tile(Icons.ios_share_rounded, const Color(0xFF3B82F6),
                           shareString.tr, () {
-                        final s = _settingsController.setting.value;
-                        String valid(String? v) =>
-                            (v != null && v.startsWith('http')) ? v : '';
-                        final play = valid(s?.androidAppLink).isNotEmpty
-                            ? valid(s?.androidAppLink)
-                            : 'https://play.google.com/store/apps/details?id=com.connect.to.friends';
                         Share.share(
-                            'Join me on Connect to Friends - share moments, chat, go live and meet new people.\n\n'
-                            'Get the app: $play\n'
-                            'Website: https://connecttofriends.com');
+                            '${installThisCoolAppString.tr}\nhttps://play.google.com/store/apps/details?id=com.connect.to.friends\nhttps://connecttofriends.com');
                       }),
                     ]),
                     _section('Legal', [

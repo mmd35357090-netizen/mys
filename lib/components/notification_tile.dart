@@ -156,7 +156,8 @@ class NotificationTile extends StatelessWidget {
       return '${subscribedYouString.tr} ';
     }
     if ((notification.rawType >= 60 && notification.rawType <= 62) ||
-        notification.rawType == 70) {
+        notification.rawType == 70 ||
+        notification.rawType == 71) {
       return '${notification.title}: ${notification.message}';
     }
     return '';

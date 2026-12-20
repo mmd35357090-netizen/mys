@@ -9,6 +9,7 @@ import 'package:foap/screens/profile/other_user_profile.dart';
 import 'package:foap/screens/profile/relations_screen.dart';
 import 'package:foap/screens/wallet/coin_history.dart';
 import 'package:foap/screens/wallet/creator_earnings.dart';
+import 'package:foap/screens/settings_menu/promo_credits/promo_credits_screen.dart';
 
 /// The exact page a notification of [type] should open.
 /// null = no special page (caller falls back to its own default).
@@ -24,6 +25,8 @@ Future<Widget?> notificationPageFor(int type, int ref) async {
       return const CoinHistoryScreen();
     case 70: // monetization / creator programme (weekly progress, payouts)
       return const CreatorEarningsScreen();
+    case 71: // promo credits
+      return const PromoCreditsScreen();
     case 13: // relationship invitation
       return const RelationsScreen();
     case 11: // club invitation
