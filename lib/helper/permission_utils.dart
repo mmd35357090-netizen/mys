@@ -13,7 +13,14 @@ class PermissionUtils {
     bool isOpenSettings = false,
     bool isShowMessage = false,
   }) async {
-    Map<Permission, PermissionStatus> statuses = await permission.request();
+    Map<Permission, PermissionStatus> statuses;
+    try {
+      statuses = await permission.request();
+    } catch (_) {
+      // a permission dialog is already open or was cancelled by the system
+      permissionDenied();
+      return;
+    }
 
     var allPermissionGranted = true;
 

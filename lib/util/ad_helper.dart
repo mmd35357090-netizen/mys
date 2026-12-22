@@ -13,7 +13,13 @@ class RewardedInterstitialAds {
   SettingsController settingsController = Get.find();
 
   void show(VoidCallback onRewarded) {
-    if (int.parse(settingsController.setting.value!.networkToUse!) == 1) {
+    final int network =
+        int.tryParse(settingsController.setting.value?.networkToUse ?? '') ?? 0;
+    if (network != 1 && AdmobKeys().rewardInterstitialAdUnitIdSafe.isEmpty) {
+      // no ad unit configured by the admin: skip quietly instead of crashing
+      return;
+    }
+    if (network == 1) {
       final rewardedAd = fb_audience.RewardedAd(
         FacebookAudienceNetworkKeys().rewardInterstitialAdUnitId,
         userId: 'some_user_id', // optional for server side verification
@@ -30,7 +36,7 @@ class RewardedInterstitialAds {
       rewardedAd.load();
     } else {
       RewardedInterstitialAd.load(
-          adUnitId: AdmobKeys().rewardInterstitialAdUnitId,
+          adUnitId: AdmobKeys().rewardInterstitialAdUnitIdSafe,
           request: const AdRequest(),
           rewardedInterstitialAdLoadCallback:
               RewardedInterstitialAdLoadCallback(

@@ -6,6 +6,7 @@ import 'package:foap/screens/login_sign_up/verify_otp_for_phone_login.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../api_handler/apis/auth_api.dart';
 import '../../screens/login_sign_up/verify_otp_for_signup.dart';
+import '../../screens/login_sign_up/two_factor_login_screen.dart';
 import '../../util/shared_prefs.dart';
 import 'dart:async';
 import 'package:foap/manager/socket_manager.dart';
@@ -53,6 +54,13 @@ class LoginController extends GetxController {
           verifyOtpCallback: (token) {
             Get.to(() => VerifyOTPForSignup(
                   token: token,
+                ));
+          },
+          twoFactorCallback: (challenge, hint, note) {
+            Get.to(() => TwoFactorLoginScreen(
+                  challenge: challenge,
+                  emailHint: hint,
+                  note: note,
                 ));
           });
     }

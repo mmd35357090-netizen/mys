@@ -39,7 +39,29 @@ class NotificationManager {
   NotificationManager._internal();
 
   initializeFCM() async {
+    try {
+      await _initializeFCMUnsafe();
+    } catch (_) {
+      // e.g. no Google Play services / no network right now: try once more later
+      Future.delayed(const Duration(seconds: 30), () async {
+        try {
+          await _initializeFCMUnsafe();
+        } catch (_) {}
+      });
+    }
+  }
+
+  bool _fcmListenersAdded = false;
+
+  Future<void> _initializeFCMUnsafe() async {
     await FirebaseMessaging.instance.requestPermission();
+    if (_fcmListenersAdded) {
+      await _firebaseMessaging.getToken().then((t) {
+        if (t != null) SharedPrefs().setFCMToken(t);
+      });
+      return;
+    }
+    _fcmListenersAdded = true;
 
     FirebaseMessaging.onMessage.listen(
       (message) async {
@@ -56,7 +78,7 @@ class NotificationManager {
       if (fcmToken != null) {
         SharedPrefs().setFCMToken(fcmToken);
       }
-    });
+    }).catchError((_) {});
 
     _firebaseMessaging.setForegroundNotificationPresentationOptions(
       alert: true, // Required to display a heads up notification

@@ -7,6 +7,7 @@ import 'package:foap/helper/imports/setting_imports.dart';
 import 'package:foap/screens/post/saved_posts.dart';
 import 'package:foap/screens/post/post_promotion/promotion_campaigns.dart';
 import 'package:foap/screens/settings_menu/promo_credits/promo_credits_screen.dart';
+import 'package:foap/screens/settings_menu/two_factor_screen.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../controllers/misc/gift_controller.dart';
@@ -109,6 +110,10 @@ class _SettingsState extends State<Settings> {
                       _tile(Icons.lock_outline_rounded,
                           const Color(0xFF14B8A6), privacyString.tr, () {
                         Get.to(() => const PrivacyOptions());
+                      }),
+                      _tile(Icons.verified_user_outlined,
+                          const Color(0xFF10B981), 'Two-step verification', () {
+                        Get.to(() => const TwoFactorSettingsScreen());
                       }),
                       _tile(Icons.tune_rounded, const Color(0xFFF97316),
                           notificationSettingsString.tr, () {

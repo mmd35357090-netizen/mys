@@ -47,6 +47,16 @@ class AdmobKeys {
     }
   }
 
+  /// Reward interstitial unit id, empty (not a crash) when the admin has not set one.
+  String get rewardInterstitialAdUnitIdSafe {
+    if (Platform.isAndroid) {
+      return settingsController.setting.value?.rewardInterstitlAdUnitIdForAndroid ?? '';
+    } else if (Platform.isIOS) {
+      return settingsController.setting.value?.rewardInterstitialAdUnitIdForiOS ?? '';
+    }
+    return '';
+  }
+
   /// Interstitial unit id, empty (not a crash) when the admin has not set one.
   String get interstitialAdUnitIdSafe {
     if (Platform.isAndroid) {

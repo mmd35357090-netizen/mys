@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter_login_facebook/flutter_login_facebook.dart';
 import 'package:foap/helper/imports/common_import.dart';
 import 'package:foap/screens/login_sign_up/phone_login.dart';
@@ -145,7 +146,12 @@ class _SocialLoginState extends State<SocialLogin> {
   void signInWithGoogle() async {
     try {
       await _googleSignIn.signIn();
-    } catch (error) {
+    } catch (error, stack) {
+      // users see the normal message; the real reason goes quietly to Crashlytics
+      try {
+        FirebaseCrashlytics.instance.recordError(error, stack,
+            reason: 'google_sign_in_failed', fatal: false);
+      } catch (_) {}
       AppUtil.showToast(message: errorMessageString.tr, isSuccess: false);
     }
   }

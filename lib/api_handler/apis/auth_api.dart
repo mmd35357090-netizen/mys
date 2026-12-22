@@ -3,6 +3,7 @@ import 'package:foap/helper/device_info.dart';
 import 'package:foap/helper/imports/common_import.dart';
 import '../../util/shared_prefs.dart';
 import '../api_wrapper.dart';
+import 'two_factor_api.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class AuthApi {
@@ -10,7 +11,8 @@ class AuthApi {
       {required String email,
       required String password,
       required Function(String) successCallback,
-      required Function(String) verifyOtpCallback}) async {
+      required Function(String) verifyOtpCallback,
+      Function(String, String, String)? twoFactorCallback}) async {
     String? fcmToken = await SharedPrefs().getFCMToken();
     String? voipToken = await SharedPrefs().getVoipToken();
     dynamic param = {
@@ -24,6 +26,7 @@ class AuthApi {
       'device_app_release_version': AppConfigConstants.currentVersion,
       'login_ip': DeviceInfoManager.info.ip,
       'login_location': '',
+      'trusted_device': await TwoFactorApi.trustedToken(),
     };
 
     Loader.show(status: loadingString.tr);
@@ -38,7 +41,18 @@ class AuthApi {
         successCallback(authKey);
       } else {
         if (response?.data != null) {
-          if (response!.data['token'] != null) {
+          // two-step verification: password was right, now ask for the emailed code
+          if (response!.data['twofa_required'] == true &&
+              response.data['challenge'] != null &&
+              twoFactorCallback != null) {
+            twoFactorCallback('${response.data['challenge']}',
+                '${response.data['email_hint'] ?? ''}',
+                response.data['code_sent'] == false
+                    ? '${response.data['note'] ?? ''}'
+                    : '');
+            return;
+          }
+          if (response.data['token'] != null) {
             String authKey = response.data!['token'];
             verifyOtpCallback(authKey);
           }

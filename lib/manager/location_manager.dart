@@ -21,6 +21,16 @@ class LocationManager extends GetxController {
   }
 
   getLocation({required Function(LocationModel) locationCallback}) async {
+    try {
+      return await _getLocationUnsafe(locationCallback: locationCallback);
+    } catch (_) {
+      // permission dialog cancelled / already open: not a crash
+      return false;
+    }
+  }
+
+  Future<dynamic> _getLocationUnsafe(
+      {required Function(LocationModel) locationCallback}) async {
     if (!await FlLocation.isLocationServicesEnabled) {
       // Location services are disabled.
       // locationCallback(AppConfigConstants.defaultLocationForMap);
