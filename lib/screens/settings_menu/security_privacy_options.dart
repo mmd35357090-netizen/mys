@@ -2,6 +2,7 @@ import 'package:foap/helper/imports/common_import.dart';
 import 'package:foap/helper/imports/setting_imports.dart';
 import '../../universal_components/menu_tiles.dart';
 import '../../util/biometric_helper.dart';
+import 'two_factor_screen.dart';
 
 
 class PrivacyOptions extends StatefulWidget {
@@ -36,6 +37,7 @@ class _PrivacyOptionsState extends State<PrivacyOptions> {
                       bioMetricLoginTile(),
                       accountPrivacyTile(),
                       onlineStatusTile(),
+                      twoStepTile(),
                     ])),
               ],
             ),
@@ -82,6 +84,19 @@ class _PrivacyOptionsState extends State<PrivacyOptions> {
             ? (value) => settingsController.biometricLogin(value)
             : null,
       ),
+    );
+  }
+
+  Widget twoStepTile() {
+    return MenuRow(
+      icon: Icons.verified_user_outlined,
+      color: const Color(0xFF0EA5E9),
+      title: 'Two-step verification',
+      subtitle:
+          'Extra protection when you log in: email code or authenticator app, recovery codes and trusted phones.',
+      trailing: Icon(Icons.chevron_right_rounded,
+          color: AppColorConstants.iconColor),
+      onTap: () => Get.to(() => const TwoFactorSettingsScreen()),
     );
   }
 

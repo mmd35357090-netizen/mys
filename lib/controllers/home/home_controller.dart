@@ -164,13 +164,11 @@ selectSegment(int index) {
           subHeading: podcastString.tr,
           linkType: QuickLinkType.podcast));
     }
-    if (_settingsController.setting.value!.enableReel) {
-      quickLinks.add(QuickLink(
-          icon: 'assets/explore/reel.png',
-          heading: reelString.tr,
-          subHeading: reelString.tr,
-          linkType: QuickLinkType.reel));
-    }
+    quickLinks.add(QuickLink(
+        icon: 'assets/explore/chatGPT.png',
+        heading: 'Connect to Friends AI',
+        subHeading: 'Connect to Friends AI',
+        linkType: QuickLinkType.chatGPT));
     if (_settingsController.setting.value!.enableEvents) {
       quickLinks.add(QuickLink(
           icon: 'assets/explore/event.png',
@@ -185,11 +183,6 @@ selectSegment(int index) {
           subHeading: datingString.tr,
           linkType: QuickLinkType.dating));
     }
-    quickLinks.add(QuickLink(
-        icon: 'assets/explore/chatGPT.png',
-        heading: 'Connect to Friends AI',
-        subHeading: 'Connect to Friends AI',
-        linkType: QuickLinkType.chatGPT));
     if (_settingsController.setting.value!.enableFundRaising) {
       quickLinks.add(QuickLink(
           icon: 'assets/explore/donation.png',

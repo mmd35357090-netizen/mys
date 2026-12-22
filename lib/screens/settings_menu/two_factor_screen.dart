@@ -1,10 +1,12 @@
 import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:foap/helper/imports/common_import.dart';
 import '../../api_handler/apis/two_factor_api.dart';
 import '../../screens/login_sign_up/two_factor_login_screen.dart';
 import '../../universal_components/app_buttons.dart';
 
-/// Settings: email-code second step, recovery codes and trusted phones.
+/// Security: email code or authenticator app as the second step, recovery codes and trusted phones.
 class TwoFactorSettingsScreen extends StatefulWidget {
   const TwoFactorSettingsScreen({super.key});
 
@@ -21,6 +23,12 @@ class _TwoFactorSettingsScreenState extends State<TwoFactorSettingsScreen> {
   int _recoveryLeft = 0;
   int _devices = 0;
   bool _busy = false;
+  String _method = 'EMAIL'; // EMAIL or TOTP (Authenticator app)
+  bool _totpAvail = false;
+  Map<String, String>? _setup; // {secret, uri} while the Authenticator app is being added
+  String _setupPin = '';
+
+  bool get _isTotp => _method == 'TOTP';
 
   /// ENABLE, DISABLE or REGENERATE while a code has been sent and is awaited.
   String? _pending;
@@ -49,6 +57,8 @@ class _TwoFactorSettingsScreenState extends State<TwoFactorSettingsScreen> {
         _hint = '${s['hint']}';
         _recoveryLeft = (s['recovery'] as int?) ?? 0;
         _devices = (s['devices'] as int?) ?? 0;
+        _method = '${s['method']}' == 'TOTP' ? 'TOTP' : 'EMAIL';
+        _totpAvail = s['totpAvailable'] == true;
       }
     });
   }
@@ -67,7 +77,65 @@ class _TwoFactorSettingsScreenState extends State<TwoFactorSettingsScreen> {
       _pending = purpose;
       _pin = '';
     });
-    AppUtil.showToast(message: 'We sent a code to your email.', isSuccess: true);
+    AppUtil.showToast(
+        message: _isTotp
+            ? 'Enter the code shown in your authenticator app.'
+            : 'We sent a code to your email.',
+        isSuccess: true);
+  }
+
+  Future<void> _startTotp() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final res = await TwoFactorApi.totpStart();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (res['error'] != null) {
+      AppUtil.showToast(message: res['error']!, isSuccess: false);
+      return;
+    }
+    setState(() {
+      _setup = res;
+      _setupPin = '';
+    });
+  }
+
+  Future<void> _confirmTotp() async {
+    if (_busy || _setup == null) return;
+    if (_setupPin.length != 6) {
+      AppUtil.showToast(message: 'Please enter the 6-digit code.', isSuccess: false);
+      return;
+    }
+    setState(() => _busy = true);
+    final res = await TwoFactorApi.totpConfirm(_setupPin);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (res['error'] != null) {
+      AppUtil.showToast(message: '${res['error']}', isSuccess: false);
+      return;
+    }
+    setState(() {
+      _setup = null;
+      _setupPin = '';
+      _codes = List<String>.from(res['codes'] as List);
+    });
+    AppUtil.showToast(
+        message: 'Authenticator app is now on.', isSuccess: true);
+    _load();
+  }
+
+  Future<void> _openAuthenticator() async {
+    final String uri = _setup?['uri'] ?? '';
+    bool opened = false;
+    try {
+      opened = uri.isNotEmpty &&
+          await launchUrl(Uri.parse(uri), mode: LaunchMode.externalApplication);
+    } catch (_) {}
+    if (!opened) {
+      AppUtil.showToast(
+          message: 'No authenticator app found. Install Google Authenticator and use the key below.',
+          isSuccess: false);
+    }
   }
 
   Future<void> _confirm() async {
@@ -184,15 +252,23 @@ class _TwoFactorSettingsScreenState extends State<TwoFactorSettingsScreen> {
               ),
               const SizedBox(height: 10),
               BodySmallText(
-                'When it is on, logging in with your email and password also needs a 6-digit code sent to your email${_hint.isEmpty ? '' : ' ($_hint)'}. '
-                'A phone you trust skips the code for 30 days. This does not apply to Google login, which Google already protects.',
+                _enabled && _isTotp
+                    ? 'Logging in with your email and password also needs the 6-digit code shown in your authenticator app. '
+                        'A phone you trust skips the code for 30 days. This does not apply to Google login, which Google already protects.'
+                    : 'When it is on, logging in with your email and password also needs a 6-digit code sent to your email${_hint.isEmpty ? '' : ' ($_hint)'} or shown in your authenticator app. '
+                        'A phone you trust skips the code for 30 days. This does not apply to Google login, which Google already protects.',
                 color: AppColorConstants.subHeadingTextColor,
               ),
             ],
           ),
         ),
         if (_codes.isNotEmpty) _codesCard(),
-        if (_pending != null) _codeEntry() else _actions(),
+        if (_setup != null)
+          _setupCard()
+        else if (_pending != null)
+          _codeEntry()
+        else
+          _actions(),
       ],
     );
   }
@@ -206,7 +282,7 @@ class _TwoFactorSettingsScreenState extends State<TwoFactorSettingsScreen> {
           const SizedBox(height: 6),
           BodySmallText(
             'Save these now, they are shown only once. Each code works one time '
-            'if you cannot get the email code. Keep them somewhere safe.',
+            'if you cannot get your code or lose your phone. Keep them somewhere safe.',
             color: AppColorConstants.subHeadingTextColor,
           ),
           const SizedBox(height: 12),
@@ -260,7 +336,38 @@ class _TwoFactorSettingsScreenState extends State<TwoFactorSettingsScreen> {
   Widget _actions() {
     if (_busy) return const Center(child: CircularProgressIndicator());
     if (!_enabled) {
-      return AppThemeButton(text: 'Turn on', onPress: () => _sendCode('ENABLE'));
+      return Column(
+        children: [
+          _card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                BodyLargeText('Choose a method', weight: TextWeight.semiBold),
+                const SizedBox(height: 6),
+                BodySmallText(
+                  'Authenticator app is the safer choice: the code is made on your phone and does not depend on email.',
+                  color: AppColorConstants.subHeadingTextColor,
+                ),
+                const SizedBox(height: 12),
+                if (_totpAvail) ...[
+                  AppThemeButton(
+                      text: 'Authenticator app (Recommended)',
+                      height: 46,
+                      onPress: _startTotp),
+                  const SizedBox(height: 10),
+                ],
+                AppThemeButton(
+                    text: 'Email code',
+                    height: 46,
+                    backgroundColor: _totpAvail
+                        ? const Color(0xFF64748B)
+                        : AppColorConstants.themeColor,
+                    onPress: () => _sendCode('ENABLE')),
+              ],
+            ),
+          ),
+        ],
+      );
     }
     return Column(
       children: [
@@ -308,7 +415,9 @@ class _TwoFactorSettingsScreenState extends State<TwoFactorSettingsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           BodyMediumText(
-            'Enter the 6-digit code we sent to your email to $what.',
+            _isTotp
+                ? 'Enter the 6-digit code from your authenticator app to $what.'
+                : 'Enter the 6-digit code we sent to your email to $what.',
             color: AppColorConstants.subHeadingTextColor,
           ),
           const SizedBox(height: 16),
@@ -321,14 +430,95 @@ class _TwoFactorSettingsScreenState extends State<TwoFactorSettingsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              BodyMediumText('Send a new code',
-                      color: AppColorConstants.themeColor,
-                      weight: TextWeight.bold)
-                  .ripple(() => _sendCode(_pending!)),
+              _isTotp
+                  ? const SizedBox()
+                  : BodyMediumText('Send a new code',
+                          color: AppColorConstants.themeColor,
+                          weight: TextWeight.bold)
+                      .ripple(() => _sendCode(_pending!)),
               BodyMediumText('Cancel',
                       color: AppColorConstants.subHeadingTextColor)
                   .ripple(() => setState(() => _pending = null)),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _setupCard() {
+    final String secret = _setup?['secret'] ?? '';
+    final String uri = _setup?['uri'] ?? '';
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          BodyLargeText('Add to your authenticator app',
+              weight: TextWeight.semiBold),
+          const SizedBox(height: 8),
+          BodySmallText(
+            '1. Open Google Authenticator (or Microsoft Authenticator, Authy, 2FAS).\n'
+            '2. Tap Add, then scan this QR code, or type the key below.\n'
+            '3. Enter the 6-digit code the app shows.',
+            color: AppColorConstants.subHeadingTextColor,
+          ),
+          const SizedBox(height: 14),
+          Center(
+            child: Container(
+              color: Colors.white,
+              padding: const EdgeInsets.all(8),
+              child: QrImageView(
+                data: uri,
+                version: QrVersions.auto,
+                size: 190,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColorConstants.backgroundColor,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColorConstants.borderColor),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: SelectableText(secret,
+                      style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.5)),
+                ),
+                const SizedBox(width: 8),
+                Icon(Icons.copy_rounded,
+                        size: 20, color: AppColorConstants.themeColor)
+                    .ripple(() {
+                  Clipboard.setData(ClipboardData(text: secret));
+                  AppUtil.showToast(message: 'Key copied.', isSuccess: true);
+                }),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Center(
+            child: BodyMediumText('Open authenticator app on this phone',
+                    color: AppColorConstants.themeColor,
+                    weight: TextWeight.bold)
+                .ripple(_openAuthenticator),
+          ),
+          const SizedBox(height: 16),
+          twoFactorPinField(onChanged: (p) => _setupPin = p),
+          const SizedBox(height: 16),
+          _busy
+              ? const Center(child: CircularProgressIndicator())
+              : AppThemeButton(text: 'Confirm and turn on', onPress: _confirmTotp),
+          const SizedBox(height: 12),
+          Center(
+            child: BodyMediumText('Cancel',
+                    color: AppColorConstants.subHeadingTextColor)
+                .ripple(() => setState(() => _setup = null)),
           ),
         ],
       ),

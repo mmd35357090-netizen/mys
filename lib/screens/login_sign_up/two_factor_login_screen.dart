@@ -52,6 +52,8 @@ class _TwoFactorLoginScreenState extends State<TwoFactorLoginScreen> {
   bool _trust = true;
   bool _useRecovery = false;
   final TextEditingController _recovery = TextEditingController();
+  // the server sends "AUTHENTICATOR" instead of the masked email when the code comes from an authenticator app
+  bool get _auth => widget.emailHint == 'AUTHENTICATOR';
   int _cool = 30;
   Timer? _timer;
 
@@ -59,7 +61,7 @@ class _TwoFactorLoginScreenState extends State<TwoFactorLoginScreen> {
   void initState() {
     super.initState();
     _challenge = widget.challenge;
-    _startCooldown();
+    if (!_auth) _startCooldown();
   }
 
   @override
@@ -161,9 +163,11 @@ class _TwoFactorLoginScreenState extends State<TwoFactorLoginScreen> {
                       weight: TextWeight.bold, textAlign: TextAlign.center),
                   const SizedBox(height: 10),
                   BodyMediumText(
-                    widget.emailHint.isEmpty
-                        ? 'We sent a 6-digit code to your email.'
-                        : 'We sent a 6-digit code to ${widget.emailHint}',
+                    _auth
+                        ? 'Open your authenticator app and enter the 6-digit code for Connect to Friends.'
+                        : widget.emailHint.isEmpty
+                            ? 'We sent a 6-digit code to your email.'
+                            : 'We sent a 6-digit code to ${widget.emailHint}',
                     textAlign: TextAlign.center,
                     color: AppColorConstants.subHeadingTextColor,
                   ),
@@ -207,19 +211,23 @@ class _TwoFactorLoginScreenState extends State<TwoFactorLoginScreen> {
                       ? const Center(child: CircularProgressIndicator())
                       : AppThemeButton(text: 'Verify', onPress: _verify),
                   const SizedBox(height: 20),
-                  Center(
-                    child: BodyLargeText(
-                      _cool > 0 ? 'Resend code in ${_cool}s' : 'Resend code',
-                      weight: TextWeight.bold,
-                      color: _cool > 0
-                          ? AppColorConstants.disabledColor
-                          : AppColorConstants.themeColor,
-                    ).ripple(_resend),
-                  ),
-                  const SizedBox(height: 16),
+                  if (!_auth) ...[
+                    Center(
+                      child: BodyLargeText(
+                        _cool > 0 ? 'Resend code in ${_cool}s' : 'Resend code',
+                        weight: TextWeight.bold,
+                        color: _cool > 0
+                            ? AppColorConstants.disabledColor
+                            : AppColorConstants.themeColor,
+                      ).ripple(_resend),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   Center(
                     child: BodyMediumText(
-                      _useRecovery ? 'Use the email code instead' : 'Use a recovery code',
+                      _useRecovery
+                          ? (_auth ? 'Use the app code instead' : 'Use the email code instead')
+                          : 'Use a recovery code',
                       color: AppColorConstants.themeColor,
                       weight: TextWeight.bold,
                     ).ripple(() => setState(() => _useRecovery = !_useRecovery)),

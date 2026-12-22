@@ -12,6 +12,8 @@ class TwoFactorApi {
   static const String verifyLoginUrl = 'two-factor/verify-login';
   static const String resendLoginUrl = 'two-factor/resend-login';
   static const String revokeUrl = 'two-factor/revoke-devices';
+  static const String totpStartUrl = 'two-factor/totp-start';
+  static const String totpConfirmUrl = 'two-factor/totp-confirm';
   static const String _trustKey = 'twofa_trusted_device';
 
   /// Token that lets this phone skip the code for 30 days (empty when none).
@@ -43,6 +45,8 @@ class TwoFactorApi {
       return {
         'enabled': r.data['enabled'] == true,
         'hint': '${r.data['email_hint'] ?? ''}',
+        'method': '${r.data['method'] ?? ''}',
+        'totpAvailable': r.data['totp_available'] == true,
         'recovery': int.tryParse('${r.data['recovery_remaining'] ?? 0}') ?? 0,
         'devices': int.tryParse('${r.data['trusted_devices'] ?? 0}') ?? 0,
       };
@@ -61,6 +65,27 @@ class TwoFactorApi {
   static Future<Map<String, dynamic>> confirm(String purpose, String code) async {
     final r = await ApiWrapper()
         .postApi(url: confirmUrl, param: {'purpose': purpose, 'code': code});
+    if (r?.success == true) {
+      final List raw = (r!.data != null && r.data['recovery_codes'] is List)
+          ? r.data['recovery_codes'] as List
+          : [];
+      return {'codes': raw.map((e) => '$e').toList()};
+    }
+    return {'error': _msg(r)};
+  }
+
+  /// Starts the Authenticator app method. Returns {secret, uri} or {error}.
+  static Future<Map<String, String>> totpStart() async {
+    final r = await ApiWrapper().postApi(url: totpStartUrl, param: {});
+    if (r?.success == true && r!.data != null && r.data['secret'] != null) {
+      return {'secret': '${r.data['secret']}', 'uri': '${r.data['uri'] ?? ''}'};
+    }
+    return {'error': _msg(r)};
+  }
+
+  /// First code from the app turns the method on. Returns {codes: [...]} or {error}.
+  static Future<Map<String, dynamic>> totpConfirm(String code) async {
+    final r = await ApiWrapper().postApi(url: totpConfirmUrl, param: {'code': code});
     if (r?.success == true) {
       final List raw = (r!.data != null && r.data['recovery_codes'] is List)
           ? r.data['recovery_codes'] as List
