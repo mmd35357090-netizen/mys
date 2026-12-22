@@ -25,7 +25,7 @@ class _ChatGPTState extends State<ChatGPT> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          backNavigationBar(title: chatGPT.tr),
+          backNavigationBar(title: 'Connect to Friends AI'),
           Obx(() => Container(
                 width: double.infinity,
                 color: AppColorConstants.cardColor,
@@ -33,12 +33,14 @@ class _ChatGPTState extends State<ChatGPT> {
                 child: BodyMediumText(
                   _chatGPTController.remaining.value >= 0
                       ? 'AI can make mistakes. Free messages left today: ${_chatGPTController.remaining.value}/${_chatGPTController.limit.value}'
-                      : 'AI can make mistakes. It only explains the app and cannot see your account.',
+                      : 'AI can make mistakes. It cannot see your account or private data.',
                   color: AppColorConstants.mainTextColor,
                 ),
               )),
           Obx(() => Expanded(
-              child: ListView.separated(
+              child: _chatGPTController.messages.isEmpty
+                  ? _welcome()
+                  : ListView.separated(
                 padding: EdgeInsets.only(
                     top: 20,
                     bottom: 20,
@@ -164,6 +166,54 @@ class _ChatGPTState extends State<ChatGPT> {
                   child: const Text('Contact support'))
               : Container()),
           messageComposerView()
+        ],
+      ),
+    );
+  }
+
+  Widget _welcome() {
+    final tips = <String>[
+      'Write a short caption for a sunset photo',
+      'How do I go live in this app?',
+      'Give me a fun bio idea',
+      'Translate "good morning" to Bangla',
+    ];
+    return SingleChildScrollView(
+      padding: EdgeInsets.symmetric(
+          horizontal: DesignConstants.horizontalPadding, vertical: 30),
+      child: Column(
+        children: [
+          Icon(Icons.auto_awesome, size: 44, color: AppColorConstants.themeColor),
+          const SizedBox(height: 12),
+          BodyLargeText('Hi! I am Connect to Friends AI',
+              color: AppColorConstants.mainTextColor),
+          const SizedBox(height: 6),
+          BodyMediumText(
+              'Ask me anything, get help with the app, or let me write a caption for you.',
+              textAlign: TextAlign.center,
+              color: AppColorConstants.mainTextColor),
+          const SizedBox(height: 20),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            alignment: WrapAlignment.center,
+            children: tips
+                .map((t) => Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: AppColorConstants.cardColor,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                            color: AppColorConstants.dividerColor
+                                .withValues(alpha: 0.5),
+                            width: 0.6),
+                      ),
+                      child: BodyMediumText(t,
+                          color: AppColorConstants.mainTextColor),
+                    ).ripple(() => _chatGPTController.sendMessage(t)))
+                .toList(),
+          ),
         ],
       ),
     );

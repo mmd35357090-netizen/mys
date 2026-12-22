@@ -185,13 +185,11 @@ selectSegment(int index) {
           subHeading: datingString.tr,
           linkType: QuickLinkType.dating));
     }
-    if (!_settingsController.setting.value!.enableChatGPT) {
-      quickLinks.add(QuickLink(
-          icon: 'assets/explore/chatGPT.png',
-          heading: chatGPT.tr,
-          subHeading: eventString.tr,
-          linkType: QuickLinkType.chatGPT));
-    }
+    quickLinks.add(QuickLink(
+        icon: 'assets/explore/chatGPT.png',
+        heading: 'Connect to Friends AI',
+        subHeading: 'Connect to Friends AI',
+        linkType: QuickLinkType.chatGPT));
     if (_settingsController.setting.value!.enableFundRaising) {
       quickLinks.add(QuickLink(
           icon: 'assets/explore/donation.png',

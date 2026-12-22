@@ -323,11 +323,14 @@ class _QuickLinkWidgetState extends State<QuickLinkWidget> {
               borderRadius: BorderRadius.circular(13),
             ),
             child: Center(
-              child: Image.asset(
-                link.icon,
-                height: 24,
-                width: 24,
-              ),
+              child: link.linkType == QuickLinkType.chatGPT
+                  ? Icon(Icons.auto_awesome,
+                      size: 24, color: AppColorConstants.themeColor)
+                  : Image.asset(
+                      link.icon,
+                      height: 24,
+                      width: 24,
+                    ),
             ),
           ),
           const SizedBox(width: 10),
