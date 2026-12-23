@@ -1,4 +1,4 @@
-package com.example.foap
+package com.connect.to.friends
 
 import android.content.Intent
 import android.provider.Settings
@@ -9,7 +9,7 @@ import androidx.annotation.NonNull
 
 class MainActivity : FlutterFragmentActivity() {
 
-    private val CHANNEL = "facehub/settings"
+    private val CHANNEL = "connect to friends/settings"
 
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

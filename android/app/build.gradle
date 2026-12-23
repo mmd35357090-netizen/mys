@@ -28,7 +28,7 @@ def flutterVersionCode = localProperties.getProperty('flutter.versionCode') ?: '
 def flutterVersionName = localProperties.getProperty('flutter.versionName') ?: '1.0'
 
 android {
-    namespace "com.example.foap"
+    namespace "com.connect.to.friends"
     
     // FIX: Moved out of defaultConfig
     compileSdk 36
