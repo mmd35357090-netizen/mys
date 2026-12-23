@@ -41,6 +41,11 @@ class AgoraCallController extends GetxController {
   final RxBool switchMainView = false.obs;
   final RxBool remoteJoined = false.obs;
 
+  // caller side: 'calling' until the other phone confirms it is ringing, then 'ringing'
+  final RxString callPhase = 'calling'.obs;
+  String? _outgoingUuid;
+  final Set<String> _ringingSeen = {};
+
   // Speaker ON/OFF state
   final RxBool speakerphoneEnabled = false.obs;
 
@@ -61,6 +66,9 @@ class AgoraCallController extends GetxController {
   Future<void> makeCallRequest({required Call call}) async {
     opponent = call.opponent;
     localCallId = randomId();
+    callPhase.value = 'calling';
+    _outgoingUuid = null;
+    _ringingSeen.clear();
 
     getIt<SocketManager>().emit(
       SocketConstants.callCreate,
@@ -514,6 +522,10 @@ class AgoraCallController extends GetxController {
       return;
     }
 
+    _outgoingUuid = uuid;
+    // the "ringing" message can arrive before this confirmation
+    if (_ringingSeen.contains(uuid)) callPhase.value = 'ringing';
+
     final call = Call(
       uuid: uuid,
       channelName: channelName,
@@ -537,6 +549,36 @@ class AgoraCallController extends GetxController {
       } catch (e) {
         debugPrint('Ringtone playback error: $e');
       }
+    }
+  }
+
+  // --------------------------------------------------
+  // CALLING -> RINGING SYNC
+  // --------------------------------------------------
+
+  /// Caller side: the other phone says it is ringing.
+  void callRingingReceived(dynamic data) {
+    if (data is! Map) return;
+    final String uuid = '${data['uuid']}';
+    _ringingSeen.add(uuid);
+    if (_outgoingUuid == uuid) {
+      callPhase.value = 'ringing';
+      update();
+    }
+  }
+
+  /// Receiver side: tell the caller this phone received the invite and is ringing.
+  void sendRingingAck(Call call) {
+    try {
+      getIt<SocketManager>().emit(
+        SocketConstants.callRingingAck,
+        {
+          'uuid': call.uuid,
+          'userId': _userProfileManager.user.value!.id,
+        },
+      );
+    } catch (e) {
+      debugPrint('Ringing ack error: $e');
     }
   }
 
@@ -771,6 +813,9 @@ Future<void> _performAgoraCleanup(
   }) async {
     if (_isEndingCall && !alreadyEnding) return;
 
+    // only calls that really were end-to-end encrypted (own WebRTC) get the confirmation
+    final bool wasEncrypted = useOwn.value && remoteJoined.value;
+
     if (!alreadyEnding) {
       _isEndingCall = true;
       _callGeneration++;
@@ -793,6 +838,11 @@ Future<void> _performAgoraCleanup(
         Get.offAll(() => const DashboardScreen());
       } else if (Get.key.currentState?.canPop() == true) {
         Get.back();
+      }
+
+      if (wasEncrypted) {
+        AppUtil.showToast(
+            message: 'This call stayed end-to-end encrypted.', isSuccess: true);
       }
 
       InterstitialAds().show();

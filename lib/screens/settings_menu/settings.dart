@@ -107,7 +107,7 @@ class _SettingsState extends State<Settings> {
                         Get.to(() => const PickleballMatchesScreen());
                       }),
                       _tile(Icons.lock_outline_rounded,
-                          const Color(0xFF14B8A6), privacyString.tr, () {
+                          const Color(0xFF14B8A6), 'Privacy & Security', () {
                         Get.to(() => const PrivacyOptions());
                       }),
                       _tile(Icons.tune_rounded, const Color(0xFFF97316),

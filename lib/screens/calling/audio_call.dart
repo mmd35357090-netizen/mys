@@ -3,6 +3,7 @@ import 'package:foap/helper/imports/common_import.dart';
 import 'package:pip_view/pip_view.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../components/timer_widget.dart';
+import 'call_widgets.dart';
 import '../dashboard/dashboard_screen.dart';
 
 class AudioCallingScreen extends StatefulWidget {
@@ -59,10 +60,20 @@ class _AudioCallingScreenState extends State<AudioCallingScreen> {
       children: [
         Center(child: _renderRemoteView(isFloating)),
         isFloating == false ? _bottomPortionWidget() : Container(),
-        // isFloating == false ? topBar() : Container(),
+        isFloating == false ? _callTopBar() : Container(),
       ],
     );
   }
+
+  Widget _callTopBar() => Align(
+        alignment: Alignment.topCenter,
+        child: Builder(builder: (pipContext) => Obx(() => CallTopBar(
+              encrypted: agoraCallController.useOwn.value,
+              color: AppColorConstants.mainTextColor,
+              onMinimize: () => PIPView.of(pipContext)
+                  ?.presentBelow(const DashboardScreen()),
+            ))),
+      );
 
   Widget incomingCallView(bool isFloating) {
     return GetBuilder<AgoraCallController>(
@@ -168,14 +179,19 @@ class _AudioCallingScreenState extends State<AudioCallingScreen> {
               //   'assets/svg/outline/call_bubble_overlay.svg',
               //   width: Get.width * 0.7,
               // ),
-              Container(
+              PulseAvatar(
+                size: 166,
                 color: AppColorConstants.themeColor,
-                child: UserAvatarView(
-                  user: widget.call.opponent,
-                  size: 150,
-                  onTapHandler: () {},
-                ).p8,
-              ).circular,
+                animate: agoraCallController.remoteJoined.value == false,
+                child: Container(
+                  color: AppColorConstants.themeColor,
+                  child: UserAvatarView(
+                    user: widget.call.opponent,
+                    size: 150,
+                    onTapHandler: () {},
+                  ).p8,
+                ).circular,
+              ),
             ],
           ),
         ),
@@ -191,13 +207,15 @@ class _AudioCallingScreenState extends State<AudioCallingScreen> {
           height: 5,
         ),
         agoraCallController.remoteJoined.value == false
-            ? BodyExtraLargeText(
+            ? Obx(() => BodyExtraLargeText(
           widget.call.isOutGoing
-              ? ringingString.tr
+              ? (agoraCallController.callPhase.value == 'ringing'
+                  ? 'Ringing\u2026'
+                  : 'Calling\u2026')
               : incomingCallString.tr,
           weight: TextWeight.medium,
           color: AppColorConstants.mainTextColor,
-        )
+        ))
             : _timerView(),
       ],
     );

@@ -2,6 +2,7 @@ import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart'
     show RTCVideoView, RTCVideoViewObjectFit;
 import 'package:foap/components/timer_widget.dart';
+import 'call_widgets.dart';
 import 'package:foap/helper/imports/common_import.dart';
 import 'package:foap/model/call_model.dart';
 import 'package:foap/screens/dashboard/dashboard_screen.dart';
@@ -96,10 +97,20 @@ class _VideoCallingScreenState extends State<VideoCallingScreen> {
         // _timerView(),
         _cameraView(isFloating),
         isFloating == false ? _outgoingCallBottomPortionWidget() : Container(),
-        // isFloating == false ? topBar() : Container(),
+        isFloating == false ? _callTopBar() : Container(),
       ],
     );
   }
+
+  Widget _callTopBar() => Align(
+        alignment: Alignment.topCenter,
+        child: Builder(builder: (pipContext) => Obx(() => CallTopBar(
+              encrypted: agoraCallController.useOwn.value,
+              color: Colors.white,
+              onMinimize: () => PIPView.of(pipContext)
+                  ?.presentBelow(const DashboardScreen()),
+            ))),
+      );
 
   Widget incomingCallView(bool isFloating) {
     return GetBuilder<AgoraCallController>(
@@ -234,14 +245,20 @@ class _VideoCallingScreenState extends State<VideoCallingScreen> {
                   children: [
                     // SvgPicture.asset(
                     //     'assets/svg/outline/call_bubble_overlay.svg'),
-                    Container(
+                    PulseAvatar(
+                      size: 216,
+                      boxFactor: 1.1,
                       color: AppColorConstants.themeColor,
-                      child: UserAvatarView(
-                        user: widget.call.opponent,
-                        size: 200,
-                        onTapHandler: () {},
-                      ).p8,
-                    ).circular,
+                      animate: agoraCallController.remoteJoined.value == false,
+                      child: Container(
+                        color: AppColorConstants.themeColor,
+                        child: UserAvatarView(
+                          user: widget.call.opponent,
+                          size: 200,
+                          onTapHandler: () {},
+                        ).p8,
+                      ).circular,
+                    ),
                   ],
                 ),
               ),
@@ -265,13 +282,15 @@ class _VideoCallingScreenState extends State<VideoCallingScreen> {
           height: 5,
         ),
         agoraCallController.remoteJoined.value == false
-            ? BodyExtraLargeText(
+            ? Obx(() => BodyExtraLargeText(
                 widget.call.isOutGoing
-                    ? ringingString.tr
+                    ? (agoraCallController.callPhase.value == 'ringing'
+                        ? 'Ringing\u2026'
+                        : 'Calling\u2026')
                     : incomingCallString.tr,
                 weight: TextWeight.medium,
                 color: AppColorConstants.mainTextColor,
-              )
+              ))
             : _timerView(),
       ],
     );

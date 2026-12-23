@@ -60,7 +60,7 @@ class _ChatMediaSharingOptionPopupState
     if (_settingsController.setting.value!.enableVideoSharingInChat) {
       mediaTypes.add(SharingMediaType(
           icon: ThemeIcon.videoCamera,
-          text: photoString.tr,
+          text: videoString.tr,
           contentType: MessageContentType.video));
     }
     if (_settingsController.setting.value!.enableFileSharingInChat) {

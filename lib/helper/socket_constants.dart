@@ -25,6 +25,10 @@ class SocketConstants {
 
   static const String onCallStatusUpdated = "callStatusUpdate";
 
+  // receiver's phone got the invite and is ringing -> caller's screen changes Calling to Ringing
+  static const String callRingingAck = "callRingingAck"; // sent by the receiver
+  static const String onCallRinging = "callRinging"; // received by the caller
+
   // chat
   static const String login = "login";
   static const String addUserInChatRoom = "addUser";

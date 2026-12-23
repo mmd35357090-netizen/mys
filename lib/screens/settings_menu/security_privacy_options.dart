@@ -27,7 +27,7 @@ class _PrivacyOptionsState extends State<PrivacyOptions> {
       backgroundColor: AppColorConstants.backgroundColor,
       body: Column(
         children: [
-          backNavigationBar(title: privacyString.tr),
+          backNavigationBar(title: 'Privacy & Security'),
           Expanded(
             child: ListView(
               padding: EdgeInsets.fromLTRB(DesignConstants.horizontalPadding,

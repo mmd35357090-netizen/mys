@@ -102,6 +102,7 @@ class SocketManager {
         SocketConstants.onCallRequestConfirm, handleOnCallConfirmation);
     _socketInstance?.on(
         SocketConstants.onCallStatusUpdated, handleOnCallStatusUpdate);
+    _socketInstance?.on(SocketConstants.onCallRinging, handleOnCallRinging);
 
     // chat end point handlers
     _socketInstance?.on(SocketConstants.sendMessage, onReceiveMessage);
@@ -226,6 +227,15 @@ class SocketManager {
     //       resCallAcceptModel: ResCallAcceptModel(),
     //       isForOutGoing: false));
     // }
+  }
+
+//Get This Event When the other phone starts ringing
+  void handleOnCallRinging(dynamic response) {
+    try {
+      _agoraCallController.callRingingReceived(response);
+    } catch (e) {
+      log('callRinging error: $e');
+    }
   }
 
 //Get This Event When Other User Accepts/decline/completed Your Call
