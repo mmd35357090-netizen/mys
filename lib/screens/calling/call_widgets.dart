@@ -208,12 +208,14 @@ class CallTopBar extends StatelessWidget {
   final bool encrypted;
   final Color color;
   final VoidCallback onMinimize;
+  final VoidCallback? onPip;
 
   const CallTopBar(
       {super.key,
       required this.encrypted,
       required this.color,
-      required this.onMinimize});
+      required this.onMinimize,
+      this.onPip});
 
   @override
   Widget build(BuildContext context) {
@@ -232,7 +234,13 @@ class CallTopBar extends StatelessWidget {
                 child: encrypted ? EncryptionBadge(color: color) : const SizedBox(),
               ),
             ),
-            const SizedBox(width: 48),
+            onPip == null
+                ? const SizedBox(width: 48)
+                : IconButton(
+                    onPressed: onPip,
+                    icon: Icon(Icons.picture_in_picture_alt_rounded,
+                        size: 24, color: color),
+                  ),
           ],
         ),
       ),

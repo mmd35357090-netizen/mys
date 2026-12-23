@@ -1,4 +1,7 @@
+import 'dart:io' show Platform;
+
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
+import 'package:floating/floating.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart'
     show RTCVideoView, RTCVideoViewObjectFit;
 import 'package:foap/components/timer_widget.dart';
@@ -27,14 +30,55 @@ class _VideoCallingScreenState extends State<VideoCallingScreen> {
   final AgoraCallController agoraCallController = Get.find();
   final GlobalKey<TimerViewState> _timerKey = GlobalKey();
 
+  // System Picture-in-Picture (Android only)
+  Floating? _floating;
+  Worker? _pipWorker;
+  bool _pipAvailable = false;
+
   @override
   void initState() {
     super.initState();
     WakelockPlus.enable(); // Turn on wakelock feature till call is running
+    _initSystemPip();
+  }
+
+  Future<void> _initSystemPip() async {
+    if (!Platform.isAndroid) return;
+    try {
+      final f = Floating();
+      final ok = await f.isPipAvailable;
+      if (!mounted) return;
+      _floating = f;
+      if (!ok) return;
+      setState(() => _pipAvailable = true);
+      // Auto-enter PiP when the app is minimized, only while connected
+      if (agoraCallController.remoteJoined.value) {
+        await f.enable(OnLeavePiP());
+      }
+      _pipWorker = ever(agoraCallController.remoteJoined, (joined) async {
+        try {
+          if (joined == true) {
+            await f.enable(OnLeavePiP());
+          } else {
+            f.cancelOnLeavePiP();
+          }
+        } catch (_) {}
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _enterPipNow() async {
+    try {
+      await _floating?.enable(ImmediatePiP());
+    } catch (_) {}
   }
 
   @override
   void dispose() {
+    _pipWorker?.dispose();
+    try {
+      _floating?.cancelOnLeavePiP();
+    } catch (_) {}
     // _engine.leaveChannel();
     // _engine.destroy();
     WakelockPlus.disable(); // Turn off wakelock feature after call end
@@ -44,6 +88,17 @@ class _VideoCallingScreenState extends State<VideoCallingScreen> {
   // Create UI with local view and remote view
   @override
   Widget build(BuildContext context) {
+    if (_floating == null) return _inAppPipView();
+    return PiPSwitcher(
+      childWhenDisabled: _inAppPipView(),
+      childWhenEnabled: Container(
+        color: Colors.black,
+        child: Obx(() => _renderRemoteVideo(true)),
+      ),
+    );
+  }
+
+  Widget _inAppPipView() {
     return PIPView(
       builder: (context, isFloating) {
         return AppScaffold(
@@ -107,6 +162,7 @@ class _VideoCallingScreenState extends State<VideoCallingScreen> {
         child: Builder(builder: (pipContext) => Obx(() => CallTopBar(
               encrypted: agoraCallController.useOwn.value,
               color: Colors.white,
+              onPip: _pipAvailable ? _enterPipNow : null,
               onMinimize: () => PIPView.of(pipContext)
                   ?.presentBelow(const DashboardScreen()),
             ))),
