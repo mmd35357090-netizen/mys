@@ -45,7 +45,6 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
                 <data android:host="connecttofriends.com" />
-                <data android:host="www.connecttofriends.com" />
                 <data android:pathPrefix="/user-live-history" />
                 <data android:pathPrefix="/post" />
                 <!-- connecttofriends.com/<username>/p/<id>  and  /<username>/live/<id> -->
