@@ -5,6 +5,7 @@ import 'package:foap/api_handler/apis/ecom_api.dart';
 import 'package:foap/model/shop_model/ad_model.dart';
 import 'package:foap/screens/shop_feature/my_ads/my_ads.dart';
 import 'package:foap/screens/shop_feature/post_ad/choose_category.dart';
+import 'package:foap/screens/settings_menu/withdraw_screen.dart';
 import 'ads_manager.dart';
 import 'shop_assistant_screen.dart';
 import 'mp_widgets.dart';
@@ -112,6 +113,19 @@ class _SellerHubState extends State<SellerHub> {
             const SizedBox(height: 2),
             Text(mpMoney(wallet),
                 style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
+            if (status == 10) ...[
+              const SizedBox(height: 6),
+              InkWell(
+                  onTap: () => _go(const WithdrawScreen()),
+                  child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(20)),
+                      child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(Icons.north_east, size: 14, color: Colors.white),
+                        SizedBox(width: 4),
+                        Text('Withdraw', style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                      ]))),
+            ],
           ])),
           if (status == 10)
             InkWell(
@@ -224,7 +238,7 @@ class _SellerHubState extends State<SellerHub> {
           '${mpInt(p['out_of_stock'])} out of stock, ${mpInt(p['low_stock'])} running low.', () => _go(const MyAds())));
     }
     if (mpNum(d['commission_due']) > 0) {
-      out.add(_alert(Icons.payments_outlined, Colors.orange, 'Commission due on cash orders: ${mpMoney(d['commission_due'])}.',
+      out.add(_alert(Icons.payments_outlined, Colors.orange, 'Commission due on cash orders: ${mpMoney(d['commission_due'])}. It is taken from your main balance when money is available.',
           () => _go(const SellerOrdersScreen())));
     }
     if (mpInt(v['status']) == 3) {
@@ -336,6 +350,7 @@ class _SellerHubState extends State<SellerHub> {
         ? 'Not in plan'
         : (vs == 2 ? 'Verified' : vs == 1 ? 'Under review' : vs == 3 ? 'Rejected' : 'Not started');
     final alerts = _alerts();
+    final split = e['wallet_total'] != null; // newer server: wallet and cash (COD) sales are shown separately
     return [
       const SizedBox(height: 14),
       if (d == null)
@@ -344,14 +359,32 @@ class _SellerHubState extends State<SellerHub> {
         Row(children: [
           _kpi("Today's sales", mpMoney(t['sales']), '${mpInt(t['orders'])} order(s)', Icons.today_outlined, _c),
           const SizedBox(width: 10),
-          _kpi('Last 30 days', mpMoney(e['last30']), 'earned', Icons.trending_up, Colors.green),
+          _kpi('Last 30 days', mpMoney(e['last30']), split ? 'all sales' : 'earned', Icons.trending_up, Colors.green),
         ]),
         const SizedBox(height: 10),
-        Row(children: [
-          _kpi('Pending payout', mpMoney(e['pending']), 'in open orders', Icons.hourglass_bottom, Colors.orange),
-          const SizedBox(width: 10),
-          _kpi('Total earned', mpMoney(e['total']), '${mpInt(o['completed'])} completed', Icons.account_balance_wallet_outlined, Colors.purple),
-        ]),
+        if (split) ...[
+          Row(children: [
+            _kpi('Added to wallet', mpMoney(e['wallet_total']), 'you can withdraw', Icons.account_balance_wallet_outlined, Colors.purple),
+            const SizedBox(width: 10),
+            _kpi('Cash sales (COD)', mpMoney(e['cod_total']), 'received in cash', Icons.payments_outlined, Colors.teal),
+          ]),
+          const SizedBox(height: 10),
+          Row(children: [
+            _kpi('Coming to wallet', mpMoney(e['wallet_pending']), 'after delivery', Icons.hourglass_bottom, Colors.orange),
+            const SizedBox(width: 10),
+            _kpi('Cash to collect', mpMoney(e['cod_pending']), 'on delivery (COD)', Icons.local_shipping_outlined, Colors.blue),
+          ]),
+          const Padding(
+              padding: EdgeInsets.only(top: 10),
+              child: Text(
+                  'Only wallet sales are added to your main balance and can be withdrawn. Cash (COD) sales are paid to you in cash, so they never appear in the wallet. The commission on COD orders is taken from your main balance.',
+                  style: TextStyle(color: Colors.grey, fontSize: 12))),
+        ] else
+          Row(children: [
+            _kpi('Pending payout', mpMoney(e['pending']), 'in open orders', Icons.hourglass_bottom, Colors.orange),
+            const SizedBox(width: 10),
+            _kpi('Total earned', mpMoney(e['total']), '${mpInt(o['completed'])} completed', Icons.account_balance_wallet_outlined, Colors.purple),
+          ]),
         if (alerts.isNotEmpty) ...[_title('Needs your attention'), ...alerts],
         _title('Sales'),
         _chart(),
