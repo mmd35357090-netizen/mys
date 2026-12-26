@@ -4,6 +4,7 @@ import 'package:foap/helper/imports/common_import.dart';
 import 'package:foap/model/club_model.dart';
 import 'package:foap/screens/club/club_detail.dart';
 import 'package:foap/screens/club/club_join_requests.dart';
+import 'package:foap/screens/post/single_post_detail.dart';
 import 'package:foap/screens/profile/friends_screen.dart';
 import 'package:foap/screens/profile/other_user_profile.dart';
 import 'package:foap/screens/profile/relations_screen.dart';
@@ -17,6 +18,10 @@ Future<Widget?> notificationPageFor(int type, int ref) async {
   switch (type) {
     case 15: // new friend / follow request -> Requests tab, confirm from there
       return const FriendsScreen(initialTab: 0);
+    case 80: // a friend commented on a public post
+      return ref > 0 ? SinglePostDetail(postId: ref) : null;
+    case 81: // people you may know -> their profile
+      return ref > 0 ? OtherUserProfile(userId: ref) : null;
     case 16: // request accepted -> that person's profile
       return ref > 0 ? OtherUserProfile(userId: ref) : null;
     case 8: // gift received

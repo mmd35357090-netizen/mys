@@ -1,4 +1,5 @@
 import 'package:foap/helper/imports/common_import.dart';
+import '../../api_handler/api_wrapper.dart';
 
 
 import '../../controllers/notification/notification_setting_controller.dart';
@@ -17,10 +18,33 @@ class _AppNotificationSettingsState extends State<AppNotificationSettings> {
   final NotificationSettingController settingController =
       NotificationSettingController();
 
+  bool _socialOn = true;
+
   @override
   void initState() {
     super.initState();
     settingController.initialize();
+    _loadSocial();
+  }
+
+  Future<void> _loadSocial() async {
+    try {
+      final res = await ApiWrapper().getApi(url: 'social/setting');
+      if (res?.success == true && mounted) {
+        setState(() => _socialOn = '${res!.data['enabled']}' != '0');
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _setSocial(bool on) async {
+    setState(() => _socialOn = on);
+    try {
+      final res = await ApiWrapper()
+          .postApi(url: 'social/setting', param: {'enabled': on ? 1 : 0});
+      if (res?.success != true && mounted) setState(() => _socialOn = !on);
+    } catch (_) {
+      if (mounted) setState(() => _socialOn = !on);
+    }
   }
 
   @override
@@ -67,6 +91,32 @@ class _AppNotificationSettingsState extends State<AppNotificationSettings> {
                           bottom: 8),
                       settingSegment(likesString.tr).vP8,
                       settingSegment(commentsString.tr).vP8,
+                      _card(Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                BodyLargeText('Friends activity & suggestions',
+                                    weight: TextWeight.bold),
+                                const SizedBox(height: 4),
+                                BodySmallText(
+                                    'When a friend comments on a public post, and people you may know',
+                                    color: AppColorConstants.subHeadingTextColor),
+                              ],
+                            ),
+                          ),
+                          Switch(
+                            value: _socialOn,
+                            activeColor: AppColorConstants.themeColor,
+                            onChanged: (v) => _setSocial(v),
+                          ),
+                        ],
+                      )).setPadding(
+                          left: DesignConstants.horizontalPadding,
+                          right: DesignConstants.horizontalPadding,
+                          top: 8,
+                          bottom: 20),
                     ],
                   );
                 })

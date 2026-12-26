@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io' show Platform;
 import 'dart:typed_data';
+import 'dart:ui' show DartPluginRegistrant;
 import 'package:http/http.dart' as rhttp;
 import 'package:image/image.dart' as rimg;
 import '../api_handler/api_wrapper.dart';
+import '../api_handler/network_constant.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_fgbg/flutter_fgbg.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -140,6 +142,45 @@ class NotificationManager {
 
   static bool _richRegistered = false;
 
+  /// Buttons under a rich notification (by notification type):
+  /// 1 = new follower -> Follow back, 15 = follow request -> Accept / Decline,
+  /// 2 = comment -> Reply (writes a comment on that post).
+  List<AndroidNotificationAction> _richActions(Map<String?, Object?> message) {
+    final int type =
+        int.tryParse((message['notification_type'] ?? '0').toString()) ?? 0;
+    final int? ref = int.tryParse((message['reference_id'] ?? '').toString());
+    if (ref == null || ref <= 0) return const [];
+    switch (type) {
+      case 1:
+        return const [
+          AndroidNotificationAction(kC2fFollowBack, 'Follow back',
+              showsUserInterface: false, cancelNotification: false),
+        ];
+      case 81:
+        return const [
+          AndroidNotificationAction(kC2fFollowBack, 'Follow',
+              showsUserInterface: false, cancelNotification: false),
+        ];
+      case 15:
+        return const [
+          AndroidNotificationAction(kC2fAccept, 'Accept',
+              showsUserInterface: false, cancelNotification: false),
+          AndroidNotificationAction(kC2fDecline, 'Decline',
+              showsUserInterface: false, cancelNotification: false),
+        ];
+      case 80:
+      case 2:
+        return const [
+          AndroidNotificationAction(kC2fReply, 'Reply',
+              showsUserInterface: false,
+              cancelNotification: false,
+              inputs: [AndroidNotificationActionInput(label: 'Write a reply...')]),
+        ];
+      default:
+        return const [];
+    }
+  }
+
   /// Tells the server that this Android device can show rich notifications
   /// (sender photo, grouped per post). Called once per app start after login.
   Future<void> registerRichPush() async {
@@ -174,10 +215,91 @@ class NotificationManager {
     }
   }
 
+  /// Full photo for the big picture (max 720 px wide, jpeg) and a round avatar.
+  Future<List<Uint8List>?> _downloadPhotoAndRound(String url) async {
+    if (!url.startsWith('https://')) return null;
+    try {
+      final res =
+          await rhttp.get(Uri.parse(url)).timeout(const Duration(seconds: 8));
+      if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
+      final decoded = rimg.decodeImage(res.bodyBytes);
+      if (decoded == null) return null;
+      final big = decoded.width > 720
+          ? rimg.copyResize(decoded, width: 720)
+          : decoded;
+      final bigBytes = Uint8List.fromList(rimg.encodeJpg(big, quality: 82));
+      final round = rimg.copyCropCircle(
+          rimg.copyResizeCropSquare(decoded, size: 160));
+      final roundBytes = Uint8List.fromList(rimg.encodePng(round));
+      return [bigBytes, roundBytes];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// "Friend suggestion" in Facebook style: round photo on the left, big picture,
+  /// buttons "Add friend" and "View profile".
+  Future<void> _showSuggestionNotification(
+      Map<String?, Object?> message) async {
+    final String name = (message['actor_name'] ?? '').toString();
+    final String mutual = (message['body'] ?? '').toString();
+    final String tag = (message['tag'] ?? '').toString();
+    final String imageUrl =
+        (message['actor_image'] ?? message['image'] ?? '').toString();
+    final photos = await _downloadPhotoAndRound(imageUrl);
+    await _createAlertsChannel();
+
+    final List<AndroidNotificationAction> actions = [
+      const AndroidNotificationAction(kC2fFollowBack, 'Add friend',
+          showsUserInterface: false, cancelNotification: false),
+      const AndroidNotificationAction(kC2fViewProfile, 'View profile',
+          showsUserInterface: true, cancelNotification: true),
+    ];
+
+    final StyleInformation style = photos == null
+        ? BigTextStyleInformation(mutual, contentTitle: 'Friend suggestion')
+        : BigPictureStyleInformation(
+            ByteArrayAndroidBitmap(photos[0]),
+            largeIcon: ByteArrayAndroidBitmap(photos[1]),
+            hideExpandedLargeIcon: true,
+            contentTitle: '👤 Friend suggestion',
+            summaryText: mutual,
+          );
+
+    final AndroidNotificationDetails android = AndroidNotificationDetails(
+      _alertsChannel.id,
+      _alertsChannel.name,
+      channelDescription: _alertsChannel.description,
+      importance: Importance.max,
+      priority: Priority.high,
+      category: AndroidNotificationCategory.social,
+      largeIcon: photos == null ? null : ByteArrayAndroidBitmap(photos[1]),
+      actions: actions,
+      styleInformation: style,
+    );
+    final int id = tag.isEmpty
+        ? DateTime.now().millisecondsSinceEpoch & 0x7fffffff
+        : tag.hashCode & 0x7fffffff;
+    final Map<String, dynamic> payload = {};
+    message.forEach((k, v) {
+      if (k != null && v != null) payload[k] = v;
+    });
+    await flutterLocalNotificationsPlugin.show(
+        id,
+        '👤 Friend suggestion',
+        name.isNotEmpty ? name : mutual,
+        NotificationDetails(android: android),
+        payload: jsonEncode(payload));
+  }
+
   /// Builds the notification itself (only for messages the server marked "rich"):
   /// sender photo on the left, and one notification per post/type (newer replaces older).
   Future<void> showRichNotification(Map<String?, Object?> message) async {
     try {
+      if ('${message['notification_type']}' == '81') {
+        await _showSuggestionNotification(message);
+        return;
+      }
       final String title = (message['title'] ?? '').toString();
       final String body = (message['body'] ?? '').toString();
       if (title.isEmpty && body.isEmpty) return;
@@ -202,6 +324,7 @@ class NotificationManager {
         importance: Importance.max,
         priority: Priority.high,
         category: AndroidNotificationCategory.social,
+        actions: _richActions(message),
         styleInformation: MessagingStyleInformation(
           person,
           messages: [
@@ -315,6 +438,10 @@ class NotificationManager {
 
   handleNotificationActionFromAndroidLocalNotifications(
       NotificationResponse response) {
+    if ((response.actionId ?? '').startsWith('c2f_')) {
+      c2fRunNotificationAction(response);
+      return;
+    }
     var payload = jsonDecode(response.payload!);
     String? callType = payload['callType'] as String?;
     if (callType != null) {
@@ -495,6 +622,12 @@ class NotificationManager {
         return OtherUserProfile(userId: ref);
       case 15: // new follow request
         return const FollowRequestList();
+      case 80: // a friend commented on a public post
+        if (ref == null || ref <= 0) return null;
+        return SinglePostDetail(postId: ref);
+      case 81: // people you may know
+        if (ref == null || ref <= 0) return null;
+        return OtherUserProfile(userId: ref);
       default:
         return null;
     }
@@ -741,6 +874,10 @@ performActionOnCallNotificationBanner(
 @pragma('vm:entry-point')
 void notificationTapBackground(NotificationResponse notificationResponse) {
   // handle action
+  if ((notificationResponse.actionId ?? '').startsWith('c2f_')) {
+    c2fRunNotificationAction(notificationResponse);
+    return;
+  }
 
   if (notificationResponse.actionId == 'accept_action') {
     performActionOnCallNotificationBanner(
@@ -752,4 +889,79 @@ void notificationTapBackground(NotificationResponse notificationResponse) {
     performActionOnCallNotificationBanner(
         jsonDecode(notificationResponse.payload!), false, true);
   }
+}
+
+
+const String kC2fFollowBack = 'c2f_follow_back';
+const String kC2fAccept = 'c2f_accept';
+const String kC2fDecline = 'c2f_decline';
+const String kC2fReply = 'c2f_reply';
+const String kC2fViewProfile = 'view_profile';
+
+/// Runs a button of a rich notification without opening the app. Works in the background
+/// isolate too, so it only uses plain http + the saved login key (no GetX, no UI).
+/// On success the notification is removed; on failure it stays so the person can open the app.
+Future<void> c2fRunNotificationAction(NotificationResponse response) async {
+  try {
+    try {
+      DartPluginRegistrant.ensureInitialized();
+    } catch (_) {}
+    final Map<String, dynamic> data =
+        Map<String, dynamic>.from(jsonDecode(response.payload ?? '{}'));
+    final int ref = int.tryParse((data['reference_id'] ?? '').toString()) ?? 0;
+    final String action = response.actionId ?? '';
+    if (ref <= 0) return;
+
+    final String? key = await SharedPrefs().getAuthorizationKey();
+    if (key == null || key.isEmpty) return;
+    final String base = NetworkConstantsUtil.baseUrl;
+    final Map<String, String> headers = {
+      'Authorization': 'Bearer $key',
+      'Content-Type': 'application/json'
+    };
+
+    Future<bool> post(String url, Map<String, dynamic> body) async {
+      final res = await rhttp
+          .post(Uri.parse('$base$url'), headers: headers, body: jsonEncode(body))
+          .timeout(const Duration(seconds: 15));
+      final String raw = res.body.toLowerCase();
+      final dynamic j = jsonDecode(res.body);
+      if (j is Map && j['status'] == 200) return true;
+      // "already following" / "already accepted" is also a finished job
+      return raw.contains('already');
+    }
+
+    bool ok = false;
+    if (action == kC2fFollowBack) {
+      // a private account must get a follow request, not a direct follow
+      bool isPrivate = false;
+      try {
+        final r = await rhttp
+            .get(Uri.parse('${base}users/$ref'), headers: headers)
+            .timeout(const Duration(seconds: 15));
+        final dynamic j = jsonDecode(r.body);
+        isPrivate = j is Map && j['data']?['user']?['profile_visibility'] == 2;
+      } catch (_) {}
+      ok = await post(isPrivate ? 'followers/request' : 'followers',
+          {'user_id': ref.toString()});
+    } else if (action == kC2fAccept) {
+      ok = await post('followers/accept-request', {'user_id': ref.toString()});
+    } else if (action == kC2fDecline) {
+      ok = await post('followers/cancel-request', {'user_id': ref.toString()});
+    } else if (action == kC2fReply) {
+      final String text = (response.input ?? '').trim();
+      if (text.isEmpty) return;
+      ok = await post('posts/add-comment', {
+        'post_id': ref.toString(),
+        'parent_id': 0,
+        'comment': text,
+        'type': '1',
+        'filename': ''
+      });
+    }
+
+    if (ok && response.id != null) {
+      await FlutterLocalNotificationsPlugin().cancel(response.id!);
+    }
+  } catch (_) {}
 }
