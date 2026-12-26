@@ -150,9 +150,22 @@ class _MarketplaceState extends State<Marketplace> {
                   Obx(() {
                     final items = _visible();
                     if (items.isEmpty) {
-                      return emptyData(
-                          title: noProductFoundString.tr,
-                          subTitle: pleaseModifyYourSearch.tr);
+                      return Container(
+                          width: double.infinity,
+                          constraints: const BoxConstraints(minHeight: 280),
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+                          alignment: Alignment.center,
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.search_off_rounded, size: 72, color: Colors.grey.shade400),
+                            const SizedBox(height: 14),
+                            Text(noProductFoundString.tr,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                            const SizedBox(height: 6),
+                            Text(pleaseModifyYourSearch.tr,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 13.5, color: Colors.grey)),
+                          ]));
                     }
                     return GridView.builder(
                       shrinkWrap: true,

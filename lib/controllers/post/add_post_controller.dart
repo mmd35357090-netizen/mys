@@ -47,6 +47,7 @@ class AddPostController extends GetxController {
 
   RxBool isPreviewMode = false.obs;
   RxBool isPaidContent = false.obs;
+  RxInt audience = 1.obs; // 1 public, 2 friends, 3 only me
 
   Rx<LocationModel?> taggedLocation = Rx<LocationModel?>(null);
   RxList<UserModel> collaborators = <UserModel>[].obs;
@@ -62,6 +63,7 @@ class AddPostController extends GetxController {
     postingDetail.value = '';
     isPreviewMode.value = false;
     enableComments.value = true;
+    audience.value = 1;
     taggedLocation.value = null;
     collaborators.clear();
 
@@ -78,8 +80,16 @@ class AddPostController extends GetxController {
     update();
   }
 
+  setAudience(int value) {
+    audience.value = value;
+    update();
+  }
+
   togglePaidContentMode() {
     isPaidContent.value = !isPaidContent.value;
+    if (isPaidContent.value) {
+      audience.value = 1; // subscriber posts are always public
+    }
     update();
   }
 
@@ -110,6 +120,7 @@ class AddPostController extends GetxController {
       required bool allowComments,
       required VoidCallback postCompletionHandler,
       required bool isPaidContent,
+      int? audience,
       int? competitionId,
       int? clubId,
       int? eventId,
@@ -118,6 +129,7 @@ class AddPostController extends GetxController {
       int? audioId,
       double? audioStartTime,
       double? audioEndTime}) async {
+    final int postAudience = audience ?? this.audience.value;
     if (isPosting.value && !isErrorInPosting.value) {
       AppUtil.showToast(
           message: 'Another post is still uploading', isSuccess: false);
@@ -145,6 +157,7 @@ class AddPostController extends GetxController {
         allowComments: allowComments,
         postCompletionHandler: postCompletionHandler,
         isPaidContent: isPaidContent,
+        audience: postAudience,
         competitionId: competitionId,
         clubId: clubId,
         eventId: eventId,
@@ -174,6 +187,7 @@ class AddPostController extends GetxController {
         allowComments: allowComments,
         competitionId: competitionId,
         isPaidContent: isPaidContent,
+        audience: postAudience,
         clubId: clubId,
         eventId: eventId,
         fundRaisingCampaignId: fundRaisingCampaignId,
@@ -345,6 +359,7 @@ class AddPostController extends GetxController {
     required bool allowComments,
     required VoidCallback postCompletionHandler,
     required bool isPaidContent,
+    int audience = 1,
     LocationModel? location,
     int? competitionId,
     int? clubId,
@@ -364,6 +379,7 @@ class AddPostController extends GetxController {
         gallery: galleryItems,
         allowComments: allowComments,
         isPaidContent: isPaidContent,
+        audience: audience,
         hashTag: tags.join(','),
         mentions: mentions.join(','),
         location: location,
@@ -404,6 +420,7 @@ class AddPostController extends GetxController {
     required int postId,
     required String title,
     required bool allowComments,
+    int? audience,
   }) {
     HomeController homeController = Get.find();
 
@@ -411,6 +428,7 @@ class AddPostController extends GetxController {
         postId: postId,
         title: title,
         allowComments: allowComments,
+        audience: audience,
         successHandler: () {
           PostApi.getPostDetail(postId, resultCallback: (post) {
             if (post != null) {

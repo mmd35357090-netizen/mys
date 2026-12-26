@@ -4,6 +4,7 @@ import 'package:foap/helper/imports/models.dart';
 import 'package:foap/helper/imports/setting_imports.dart';
 import 'package:foap/model/fund_raising_campaign.dart';
 import 'package:foap/screens/post/post_option_popup.dart';
+import '../../components/post_card/post_audience.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../components/place_picker/entities/location_result.dart';
 import '../../components/place_picker/widgets/place_picker.dart';
@@ -149,6 +150,8 @@ class AddPostState extends State<AddPostScreen> {
                                   postType: widget.postType,
                                   isPaidContent: addPostController
                                       .isPaidContent.value,
+                                  audience:
+                                      addPostController.audience.value,
                                   isReel: widget.isReel ?? false,
                                   audioId: widget.audioId,
                                   audioStartTime: widget.audioStartTime,
@@ -217,6 +220,43 @@ class AddPostState extends State<AddPostScreen> {
                         decoration: _cardDecoration(),
                         child: Column(
                           children: [
+                            if (widget.competition == null &&
+                                widget.club == null &&
+                                widget.event == null &&
+                                widget.fundRaisingCampaign == null) ...[
+                              _optionRow(
+                                icon: PostAudience.icon(
+                                    addPostController.audience.value),
+                                title: BodyMediumText('Who can see this post',
+                                    weight: TextWeight.medium),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    BodyMediumText(PostAudience.label(
+                                        addPostController.audience.value)),
+                                    const SizedBox(width: 4),
+                                    const Icon(Icons.chevron_right_rounded,
+                                        size: 20),
+                                  ],
+                                ),
+                                onTap: () {
+                                  if (addPostController.isPaidContent.value) {
+                                    AppUtil.showToast(
+                                        message:
+                                            'Subscriber-only posts are visible to your subscribers',
+                                        isSuccess: false);
+                                    return;
+                                  }
+                                  PostAudience.showPicker(
+                                      context: context,
+                                      current:
+                                          addPostController.audience.value,
+                                      onSelected: (v) =>
+                                          addPostController.setAudience(v));
+                                },
+                              ),
+                              _optionDivider(),
+                            ],
                             _optionRow(
                               icon: Icons.chat_bubble_outline_rounded,
                               title: BodyMediumText(allowCommentsString.tr,

@@ -1,6 +1,7 @@
 import 'dart:ui' show ImageFilter;
 import 'package:flare_flutter/flare_actor.dart';
 import 'package:flare_flutter/flare_controls.dart';
+import 'package:foap/components/photos_view/post_image_viewer.dart';
 import 'package:foap/components/post_card/poll_post_tile.dart';
 import 'package:foap/components/post_card/post_user_info.dart';
 import 'package:foap/components/post_card/reshared_post_card.dart';
@@ -51,9 +52,10 @@ class PostMediaTile extends StatelessWidget {
 
   final PostModel model;
   final bool isResharedPost;
+  final VoidCallback? onDoubleTap; // keeps "double tap to like" working on photos
 
   PostMediaTile(
-      {super.key, required this.model, required this.isResharedPost});
+      {super.key, required this.model, required this.isResharedPost, this.onDoubleTap});
 
   @override
   Widget build(BuildContext context) {
@@ -200,7 +202,22 @@ class PostMediaTile extends StatelessWidget {
     );
   }
 
+  /// Opens the photos of this post in the full screen viewer (swipe, zoom, save). Videos are not affected.
+  void _openPhoto(PostGallery media) {
+    final photos = model.gallery.where((g) => g.isVideoPost != true && g.isAudioPost != true).toList();
+    final i = photos.indexWhere((g) => g.id == media.id);
+    Get.to(() => PostImageViewer(urls: photos.map((g) => g.filePath).toList(), initialIndex: i < 0 ? 0 : i));
+  }
+
   Widget photoPostTile(PostGallery media) {
+    return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _openPhoto(media),
+        onDoubleTap: onDoubleTap,
+        child: _photoImage(media));
+  }
+
+  Widget _photoImage(PostGallery media) {
     return CachedNetworkImage(
       imageUrl: media.filePath,
       fit: BoxFit.cover,
@@ -257,6 +274,12 @@ class PostContent extends StatelessWidget {
                       PostMediaTile(
                         model: model,
                         isResharedPost: model.sharedPost != null,
+                        onDoubleTap: () {
+                          if (!model.isLocked) {
+                            postCardController.likeUnlikePost(post: model);
+                            flareControls.play("like");
+                          }
+                        },
                       ),
                       if (model.sharedPost != null)
                         ResharedPostCard(model: model.sharedPost!)
@@ -757,7 +780,7 @@ class PostCardState extends State<PostCard> {
             icon: ThemeIconWidget(ThemeIcon.eye, size: 18),
             label: '${widget.model.totalView}',
           ),
-          if (widget.model.sharedPost == null)
+          if (widget.model.sharedPost == null && widget.model.audience == 1)
             _actionChip(
               icon: ThemeIconWidget(ThemeIcon.share, size: 18),
               label: '${widget.model.totalShare}',

@@ -14,6 +14,7 @@ class PostApi {
       required List<Map<String, String>> gallery,
       required bool allowComments,
       required bool isPaidContent,
+      int audience = 1,
       LocationModel? location,
       String? hashTag,
       String? mentions,
@@ -50,6 +51,7 @@ class PostApi {
       'audio_end_time': audioEndTime,
       'is_add_to_post': 1,
       'display_whose': isPaidContent ? 2 : 1,
+      'audience': audience,
       'is_comment_enable': allowComments == true ? 1 : 0,
       'latitude': location == null ? '' : location.latitude.toString(),
       'longitude': location == null ? '' : location.longitude.toString(),
@@ -71,12 +73,14 @@ class PostApi {
       {required int postId,
       required String title,
       required bool allowComments,
+      int? audience,
       required VoidCallback successHandler}) async {
     var url = '${NetworkConstantsUtil.editPost}$postId';
 
     var parameters = {
       "title": title,
-      'is_comment_enable': allowComments == true ? 1 : 0
+      'is_comment_enable': allowComments == true ? 1 : 0,
+      if (audience != null) 'audience': audience
     };
 
     await ApiWrapper().putApi(url: url, param: parameters).then((result) {

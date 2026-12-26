@@ -1,4 +1,5 @@
 import 'package:foap/components/user_card.dart';
+import 'post_audience.dart';
 import 'package:foap/controllers/clubs/clubs_controller.dart';
 import 'package:foap/helper/imports/common_import.dart';
 import 'package:foap/helper/imports/models.dart';
@@ -105,6 +106,11 @@ class _PostUserInfoState extends State<PostUserInfo> {
                         width: 5,
                       ),
                       BodyExtraSmallText(widget.post.postTime.tr),
+                      const SizedBox(
+                        width: 6,
+                      ),
+                      Icon(PostAudience.icon(widget.post.audience),
+                          size: 12, color: AppColorConstants.iconColor),
                     ],
                   ),
           ],

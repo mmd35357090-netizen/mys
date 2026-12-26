@@ -4,6 +4,7 @@ import 'package:foap/screens/post/tag_users_view.dart';
 import 'package:foap/helper/imports/common_import.dart';
 import '../../components/smart_text_field.dart';
 import '../../controllers/post/add_post_controller.dart';
+import '../../components/post_card/post_audience.dart';
 
 class EditPostScreen extends StatefulWidget {
   final PostModel post;
@@ -29,6 +30,7 @@ class EditPostScreenState extends State<EditPostScreen> {
           widget.post.postTitle, widget.post.postTitle.length);
       descriptionText.text = widget.post.postTitle;
       addPostController.enableComments.value = widget.post.commentsEnabled;
+      addPostController.audience.value = widget.post.audience;
     });
 
     super.initState();
@@ -90,6 +92,9 @@ class EditPostScreenState extends State<EditPostScreen> {
                                   allowComments:
                                       addPostController.enableComments.value,
                                   title: descriptionText.text,
+                                  audience: widget.post.displayToUserType == 2
+                                      ? null
+                                      : addPostController.audience.value,
                                   postId: widget.post.id);
                             }
                           }),
@@ -136,6 +141,52 @@ class EditPostScreenState extends State<EditPostScreen> {
                           ],
                         ),
                       ),
+                      if (widget.post.displayToUserType != 2) ...[
+                        const SizedBox(
+                          height: 10,
+                        ),
+                        Container(
+                          margin: EdgeInsets.symmetric(
+                              horizontal: DesignConstants.horizontalPadding),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          decoration: _cardDecoration(),
+                          child: Obx(() => Row(
+                                children: [
+                                  Container(
+                                    height: 34,
+                                    width: 34,
+                                    decoration: BoxDecoration(
+                                        color: AppColorConstants.themeColor
+                                            .withValues(alpha: 0.12),
+                                        borderRadius:
+                                            BorderRadius.circular(11)),
+                                    child: Icon(
+                                        PostAudience.icon(
+                                            addPostController.audience.value),
+                                        size: 19,
+                                        color: AppColorConstants.themeColor),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                      child: BodyMediumText(
+                                          'Who can see this post',
+                                          weight: TextWeight.medium)),
+                                  BodyMediumText(PostAudience.label(
+                                      addPostController.audience.value)),
+                                  const SizedBox(width: 4),
+                                  const Icon(Icons.chevron_right_rounded,
+                                      size: 20),
+                                ],
+                              )).ripple(() {
+                            PostAudience.showPicker(
+                                context: context,
+                                current: addPostController.audience.value,
+                                onSelected: (v) =>
+                                    addPostController.setAudience(v));
+                          }),
+                        ),
+                      ],
                       const SizedBox(
                         height: 10,
                       ),

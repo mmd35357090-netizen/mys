@@ -359,25 +359,27 @@ class _SellerHubState extends State<SellerHub> {
         Row(children: [
           _kpi("Today's sales", mpMoney(t['sales']), '${mpInt(t['orders'])} order(s)', Icons.today_outlined, _c),
           const SizedBox(width: 10),
-          _kpi('Last 30 days', mpMoney(e['last30']), split ? 'all sales' : 'earned', Icons.trending_up, Colors.green),
+          split
+              ? _kpi('Completed orders', '${mpInt(o['completed'])}', 'wallet + COD', Icons.check_circle_outline, Colors.green)
+              : _kpi('Last 30 days', mpMoney(e['last30']), 'earned', Icons.trending_up, Colors.green),
         ]),
         const SizedBox(height: 10),
         if (split) ...[
           Row(children: [
-            _kpi('Added to wallet', mpMoney(e['wallet_total']), 'you can withdraw', Icons.account_balance_wallet_outlined, Colors.purple),
+            _kpi('Wallet sales', mpMoney(e['wallet_total']), 'after commission, withdrawable', Icons.account_balance_wallet_outlined, Colors.purple),
             const SizedBox(width: 10),
-            _kpi('Cash sales (COD)', mpMoney(e['cod_total']), 'received in cash', Icons.payments_outlined, Colors.teal),
+            _kpi('COD sales', mpMoney(e['cod_total']), 'total, received in cash', Icons.payments_outlined, Colors.teal),
           ]),
           const SizedBox(height: 10),
           Row(children: [
-            _kpi('Coming to wallet', mpMoney(e['wallet_pending']), 'after delivery', Icons.hourglass_bottom, Colors.orange),
+            _kpi('Wallet orders pending', mpMoney(e['wallet_pending']), 'after commission', Icons.hourglass_bottom, Colors.orange),
             const SizedBox(width: 10),
-            _kpi('Cash to collect', mpMoney(e['cod_pending']), 'on delivery (COD)', Icons.local_shipping_outlined, Colors.blue),
+            _kpi('COD orders pending', mpMoney(e['cod_pending']), 'total, cash on delivery', Icons.local_shipping_outlined, Colors.blue),
           ]),
           const Padding(
               padding: EdgeInsets.only(top: 10),
               child: Text(
-                  'Only wallet sales are added to your main balance and can be withdrawn. Cash (COD) sales are paid to you in cash, so they never appear in the wallet. The commission on COD orders is taken from your main balance.',
+                  'Wallet sales are shown after commission and are added to your main balance, where you can withdraw them. COD sales are paid to you in cash, so they are shown in full and never appear in the wallet. The commission on COD orders is taken from your main balance. Pending amounts move into the sales totals when the order is completed.',
                   style: TextStyle(color: Colors.grey, fontSize: 12))),
         ] else
           Row(children: [

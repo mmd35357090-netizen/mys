@@ -50,6 +50,7 @@ class PostModel {
   ClubModel? createdClub;
   PollModel? poll;
   int? displayToUserType = 1;
+  int audience = 1; // 1 public, 2 friends, 3 only me
   List<CollaborationModel> collaborations = [];
 
   PostContentType contentType = PostContentType.text;
@@ -187,6 +188,7 @@ class PostModel {
     }
 
     model.displayToUserType = json['display_whose'] ?? 1;
+    model.audience = int.tryParse((json['audience'] ?? 1).toString()) ?? 1;
     model.pinId = json['isPin'] == null ? null : json['isPin']['id'];
     model.isPinned = json['isPin'] != null;
 

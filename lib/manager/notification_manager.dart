@@ -1,4 +1,9 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
+import 'dart:typed_data';
+import 'package:http/http.dart' as rhttp;
+import 'package:image/image.dart' as rimg;
+import '../api_handler/api_wrapper.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_fgbg/flutter_fgbg.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -109,6 +114,115 @@ class NotificationManager {
     },
             onDidReceiveBackgroundNotificationResponse:
                 notificationTapBackground);
+    await _createAlertsChannel();
+  }
+
+  static const AndroidNotificationChannel _alertsChannel =
+      AndroidNotificationChannel(
+    'c2f_alerts',
+    'Alerts',
+    description: 'Friends, comments, likes and updates',
+    importance: Importance.max,
+    playSound: true,
+    enableVibration: true,
+    showBadge: true,
+  );
+
+  /// High importance channel: the system shows the pop-up banner at the top of the screen.
+  Future<void> _createAlertsChannel() async {
+    try {
+      await flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.createNotificationChannel(_alertsChannel);
+    } catch (_) {}
+  }
+
+  static bool _richRegistered = false;
+
+  /// Tells the server that this Android device can show rich notifications
+  /// (sender photo, grouped per post). Called once per app start after login.
+  Future<void> registerRichPush() async {
+    if (_richRegistered || !Platform.isAndroid) return;
+    try {
+      final String? token = await SharedPrefs().getFCMToken();
+      if (token == null || token.isEmpty) return;
+      final res = await ApiWrapper()
+          .postApi(url: 'push/capability', param: {'token': token, 'rich': 1});
+      if (res?.success == true) _richRegistered = true;
+    } catch (_) {}
+  }
+
+  Future<Uint8List?> _downloadAvatar(String url) async {
+    if (!url.startsWith('https://')) return null;
+    try {
+      final res = await rhttp.get(Uri.parse(url)).timeout(const Duration(seconds: 6));
+      if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
+      Uint8List bytes = res.bodyBytes;
+      try {
+        final decoded = rimg.decodeImage(bytes);
+        if (decoded != null) {
+          final square = rimg.copyResizeCropSquare(decoded, size: 128);
+          bytes = Uint8List.fromList(rimg.encodePng(square));
+        }
+      } catch (_) {
+        if (bytes.length > 400000) return null;
+      }
+      return bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Builds the notification itself (only for messages the server marked "rich"):
+  /// sender photo on the left, and one notification per post/type (newer replaces older).
+  Future<void> showRichNotification(Map<String?, Object?> message) async {
+    try {
+      final String title = (message['title'] ?? '').toString();
+      final String body = (message['body'] ?? '').toString();
+      if (title.isEmpty && body.isEmpty) return;
+      final String actor = (message['actor_name'] ?? '').toString();
+      final String tag = (message['tag'] ?? '').toString();
+      final String imageUrl =
+          (message['actor_image'] ?? message['image'] ?? '').toString();
+
+      final Uint8List? avatar = await _downloadAvatar(imageUrl);
+      final Person person = Person(
+        name: actor.isNotEmpty ? actor : title,
+        icon: avatar == null ? null : ByteArrayAndroidIcon(avatar),
+        important: true,
+      );
+
+      await _createAlertsChannel();
+
+      final AndroidNotificationDetails android = AndroidNotificationDetails(
+        _alertsChannel.id,
+        _alertsChannel.name,
+        channelDescription: _alertsChannel.description,
+        importance: Importance.max,
+        priority: Priority.high,
+        category: AndroidNotificationCategory.social,
+        styleInformation: MessagingStyleInformation(
+          person,
+          messages: [
+            Message(body.isNotEmpty ? body : title, DateTime.now(), person)
+          ],
+        ),
+      );
+
+      final int id = tag.isEmpty
+          ? DateTime.now().millisecondsSinceEpoch & 0x7fffffff
+          : tag.hashCode & 0x7fffffff;
+
+      final Map<String, dynamic> payload = {};
+      message.forEach((k, v) {
+        if (k != null && v != null) payload[k] = v;
+      });
+
+      await flutterLocalNotificationsPlugin.show(
+          id, title, body, NotificationDetails(android: android),
+          payload: jsonEncode(payload));
+    } catch (_) {}
   }
 
   parseForegroundNotificationMessage(Map<String?, Object?> message) {
@@ -118,7 +232,11 @@ class NotificationManager {
       showHideCallNotificationsOnAndroid(message);
     } else if (!Get.isRegistered<UserProfileManager>()) {
       // Running in the background isolate (app closed / in background): GetX and the UI
-      // do not exist there. The system already shows the notification, so do nothing.
+      // do not exist there. Normal messages are shown by the system already; "rich"
+      // messages (data only) are built here.
+      if ('${message['rich']}' == '1') {
+        showRichNotification(message);
+      }
       return;
     } else {
       // if (Platform.isAndroid) {

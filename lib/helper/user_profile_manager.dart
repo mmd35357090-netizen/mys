@@ -4,6 +4,7 @@ import 'package:foap/api_handler/apis/profile_api.dart';
 import 'package:foap/controllers/auth/login_controller.dart';
 import 'package:foap/helper/imports/common_import.dart';
 import 'package:foap/manager/socket_manager.dart';
+import 'package:foap/manager/notification_manager.dart';
 import 'package:foap/screens/dashboard/dashboard_screen.dart';
 import 'package:foap/screens/login_sign_up/login_screen.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -107,6 +108,9 @@ class UserProfileManager extends GetxController {
     if (authKey != null) {
       await ProfileApi.getMyProfile(resultCallback: (result) {
         user.value = result;
+        if (result != null) {
+          NotificationManager().registerRichPush();
+        }
         // if (user.value != null) {
         //   setupSocketServiceLocator1();
         // }
